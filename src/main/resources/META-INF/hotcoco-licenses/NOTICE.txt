@@ -1,0 +1,10 @@
+HotcocoAPI bundles the following libraries under private package names.
+Only package names and references are relocated by Gradle Shadow.
+
+HikariCP 7.1.0 (Brett Wooldridge), Apache License 2.0, see HikariCP.txt
+Apache Commons Pool 2.12.1, see META-INF/LICENSE.txt and META-INF/NOTICE.txt
+Jedis 7.4.0, MIT, see Jedis.txt
+Redis AuthX Core 0.1.1-beta2, MIT, see Redis-AuthX.txt
+JSON-java 20251224, public domain, see JSON-java.txt
+
+Lophine provides the JDBC drivers and server libraries at runtime.

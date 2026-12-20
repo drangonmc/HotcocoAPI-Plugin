@@ -1,0 +1,12 @@
+name: HotcocoProbe
+main: cn.hotcoco.probe.Probe
+version: '1'
+api-version: '26.3'
+depend: [HotcocoAPI]
+folia-supported: true
+commands:
+  hcprobe:
+    permission: hotcocoprobe.console
+permissions:
+  hotcocoprobe.console:
+    default: op

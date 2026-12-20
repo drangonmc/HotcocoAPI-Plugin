@@ -1,0 +1,104 @@
+plugins {
+    id 'java-library'
+    id 'com.gradleup.shadow' version '9.4.1'
+}
+
+group = 'cn.hotcoco.api'
+version = '0.1.0'
+
+repositories {
+    mavenCentral()
+    maven {
+        url = uri('https://repo.bacteriawa.com/repository/maven-public/')
+        content { includeGroup 'fun.bm.lophine' }
+    }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+configurations {
+    provided
+    compileOnly.extendsFrom provided
+    testImplementation.extendsFrom provided
+}
+
+dependencies {
+    // 使用与 Lophine 26.3 自带库相同的版本，避免打包第二份驱动。
+    provided('fun.bm.lophine:lophine-api:26.3.build.1094-stable') { transitive = false }
+    provided 'net.kyori:adventure-api:5.2.0'
+    provided 'org.slf4j:slf4j-api:2.0.17'
+    provided 'org.yaml:snakeyaml:2.2'
+    provided 'com.google.guava:guava:33.6.0-jre'
+    provided 'com.google.code.gson:gson:2.14.0'
+    provided 'org.xerial:sqlite-jdbc:3.49.1.0'
+    provided('com.mysql:mysql-connector-j:9.2.0') { transitive = false }
+
+    implementation('com.zaxxer:HikariCP:7.1.0') { exclude group: 'org.slf4j' }
+    implementation('redis.clients:jedis:7.4.0') {
+        exclude group: 'org.slf4j'
+        exclude group: 'com.google.code.gson'
+    }
+
+    testImplementation platform('org.junit:junit-bom:5.14.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+processResources {
+    filteringCharset = 'UTF-8'
+    def pluginVersion = project.version.toString()
+    inputs.property('version', pluginVersion)
+    filesMatching('plugin.yml') { expand(version: pluginVersion) }
+}
+
+test {
+    useJUnitPlatform()
+    // 外部数据库的内容和可用性随时可能变化，不能复用上次跳过或通过的测试结果。
+    outputs.upToDateWhen { false }
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+jar { enabled = false }
+shadowJar {
+    archiveClassifier = ''
+    def libs = 'cn.hotcoco.api.internal.lib'
+    relocate 'com.zaxxer.hikari', "${libs}.hikari"
+    relocate 'redis.clients', "${libs}.redis"
+    relocate 'org.apache.commons.pool2', "${libs}.pool"
+    relocate 'org.json', "${libs}.json"
+    exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
+}
+
+// 给其他插件编译使用，不包含实现、第三方库或插件入口。
+tasks.register('sdkJar', Jar) {
+    archiveClassifier = 'sdk'
+    from sourceSets.main.output.classesDirs
+    include 'cn/hotcoco/api/**'
+    exclude 'cn/hotcoco/api/internal/**'
+}
+assemble.dependsOn shadowJar, sdkJar
+
+// 独立的验收插件只能看到公开接口及服务端库，不接触 HotcocoAPI 的实现。
+sourceSets {
+    smoke {
+        compileClasspath = configurations.provided + files(tasks.named('sdkJar'))
+    }
+}
+tasks.register('smokeJar', Jar) {
+    archiveClassifier = 'smoke'
+    from sourceSets.smoke.output
+}
+check.dependsOn smokeClasses
+
+wrapper {
+    gradleVersion = '9.8.2'
+    distributionSha256Sum = '21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607'
+}

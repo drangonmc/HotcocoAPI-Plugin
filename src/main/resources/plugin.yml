@@ -1,0 +1,16 @@
+name: HotcocoAPI
+version: '${version}'
+main: cn.hotcoco.api.internal.HotcocoPlugin
+api-version: '26.3'
+folia-supported: true
+website: https://github.com/drangonmc/HotcocoAPI-Plugin
+description: 为 Hotcoco 插件提供统一的异步数据库服务
+commands:
+  hotcocoapi:
+    description: 查看数据库状态或立即发起检查
+    usage: /hotcocoapi [status|check]
+    permission: hotcocoapi.admin
+permissions:
+  hotcocoapi.admin:
+    description: 查看数据库状态和发起连接检查
+    default: op

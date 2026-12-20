@@ -1,0 +1,43 @@
+# HotcocoAPI 0.1 · 修改后完整重启服务器生效
+# 单服直接使用默认值。切换默认库不会搬运旧数据，请先备份和迁移。
+default-sql: sqlite
+
+sqlite:
+  enabled: true
+  # 文件固定在 plugins/HotcocoAPI/hotcoco.db
+
+mysql:
+  enabled: false
+  host: '127.0.0.1'
+  port: 3306
+  database: 'hotcoco'
+  user: 'hotcoco'
+  password: ''
+  # 也可只填环境变量名。填了名称但变量不存在时拒绝启动，避免误连。
+  password-env: ''
+  # VERIFY_IDENTITY 校验证书和主机名。REQUIRED 只要求加密。DISABLED 仅供受控本地环境。
+  ssl-mode: VERIFY_IDENTITY
+  connections: 4
+
+redis:
+  enabled: false
+  host: '127.0.0.1'
+  port: 6379
+  # 普通密码模式下 user 留空。使用 Redis 6 或更新版本的 ACL 时再填用户名。
+  user: ''
+  password: ''
+  password-env: ''
+  database: 0
+  # 跨主机连接建议启用 TLS，服务端需已配置证书。
+  tls: false
+  # 不想和别的服务器共用缓存时，请更改此处。插件名会自动追加。
+  prefix: 'hotcoco'
+  connections: 2
+
+limits:
+  # 每个数据库独立排队。队列满时把失败通知调用插件。
+  queue-capacity: 512
+  # 网络连接、等待可用连接、SQLite 锁等待等分别计时，不含任务排队时间。
+  timeout-ms: 5000
+  # 停服时为所有数据库合计预留的收尾时间。
+  shutdown-seconds: 15
