@@ -1,5 +1,6 @@
 package cn.hotcoco.api;
 
+import cn.hotcoco.api.command.HotcocoCommands;
 import org.bukkit.plugin.Plugin;
 
 /**
@@ -8,4 +9,5 @@ import org.bukkit.plugin.Plugin;
  */
 public interface HotcocoAPI {
     Databases databases(Plugin owner);
+    HotcocoCommands commands();
 }

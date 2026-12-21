@@ -31,18 +31,24 @@ final class Configuration {
         String preferred = root.text("default-sql").toLowerCase(Locale.ROOT);
         boolean sqliteEnabled = local.flag("enabled");
         boolean mysqlEnabled = mysql.flag("enabled");
+        boolean redisEnabled = redis.flag("enabled");
+        // 旧版没有 embedded 段。不能把已有的连接或数据重定向到一个空库。
+        var embedded = map.containsKey("embedded") ? root.section("embedded").embedded() : Settings.Embedded.OFF;
+        if (mysqlEnabled && embedded.mysql() || redisEnabled && embedded.redis()) {
+            throw new IllegalArgumentException("同一数据库不能同时选择内置和外部服务，请检查 enabled 和 embedded");
+        }
         if (!Set.of("sqlite", "mysql").contains(preferred)) throw invalid("default-sql");
         boolean preferMysql = preferred.equals("mysql");
-        if (preferMysql ? !mysqlEnabled : !sqliteEnabled) {
+        if (preferMysql ? !(mysqlEnabled || embedded.mysql()) : !sqliteEnabled) {
             throw new IllegalArgumentException("default-sql 选中的数据库未启用，请检查对应的 enabled");
         }
 
         return new Settings(sqliteEnabled, preferMysql,
                 mysqlEnabled ? mysql.mysql(environment) : null,
-                redis.flag("enabled") ? redis.redis(environment) : null,
+                redisEnabled ? redis.redis(environment) : null,
                 limits.number("queue-capacity", 1, 65536),
                 limits.number("timeout-ms", 1000, 60000),
-                limits.number("shutdown-seconds", 1, 120));
+                limits.number("shutdown-seconds", 1, 120), embedded);
     }
 
     private static IllegalArgumentException invalid(String field) {
@@ -84,6 +90,17 @@ final class Configuration {
             String secret = environment.get(key);
             if (secret == null || secret.isEmpty()) throw invalid(prefix + "password-env");
             return secret;
+        }
+
+        Settings.Embedded embedded() {
+            var result = new Settings.Embedded(flag("mysql"), flag("redis"),
+                    number("mysql-port", 1024, 65535), number("redis-port", 1024, 65535),
+                    number("mysql-buffer-mib", 16, 4096), number("redis-memory-mib", 4, 4096),
+                    number("startup-seconds", 15, 600));
+            if (result.mysql() && result.redis() && result.mysqlPort() == result.redisPort()) {
+                throw new IllegalArgumentException("内置 MySQL 和 Redis 不能使用同一个端口");
+            }
+            return result;
         }
 
         Settings.Mysql mysql(Map<String, String> environment) {

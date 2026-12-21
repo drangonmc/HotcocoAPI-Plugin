@@ -17,6 +17,31 @@ class ConfigurationTest {
     }
 
     @Test
+    void freshInstallStartsLocalServicesAndOldConfigIsNeverReinterpreted() throws Exception {
+        String text = defaults();
+        var fresh = Configuration.read(text, Map.of());
+        assertTrue(fresh.embedded().mysql());
+        assertTrue(fresh.embedded().redis());
+        assertFalse(fresh.preferMysql());
+        var legacy = Configuration.read(text.substring(0, text.indexOf("embedded:")), Map.of());
+        assertFalse(legacy.embedded().mysql());
+        assertFalse(legacy.embedded().redis());
+    }
+
+    @Test
+    void conflictingServicesAndUnboundedMemoryAreRejected() throws Exception {
+        String text = defaults();
+        for (String invalid : new String[]{
+                text.replace("redis-port: 16379", "redis-port: 13306"),
+                text.replace("mysql-buffer-mib: 32", "mysql-buffer-mib: 0"),
+                text.replace("redis-memory-mib: 32", "redis-memory-mib: -1"),
+                text.replace("redis:\n  enabled: false", "redis:\n  enabled: true"),
+                text.replace("mysql:\n  enabled: false", "mysql:\n  enabled: true")}) {
+            assertThrows(IllegalArgumentException.class, () -> Configuration.read(invalid, Map.of()));
+        }
+    }
+
+    @Test
     void freshInstallRequiresNoExternalService() throws Exception {
         var settings = Configuration.read(defaults(), Map.of());
         assertTrue(settings.sqliteEnabled());
@@ -29,7 +54,7 @@ class ConfigurationTest {
     void neverGuessTheDefaultDatabaseFromBadInput() throws Exception {
         String text = defaults();
         for (String bad : new String[]{
-                text.replace("default-sql: sqlite", "default-sql: mysql"),
+                text.replace("default-sql: sqlite", "default-sql: mysql").replace("mysql: true", "mysql: false"),
                 text.replace("default-sql: sqlite", "default-sql: mysq1"),
                 text.replace("default-sql:", "default:"),
                 text + "\ndefault-sql: mysql\n",
@@ -44,6 +69,7 @@ class ConfigurationTest {
     @Test
     void secretsCanStayOutOfConfigAndDiagnostics() throws Exception {
         String text = defaults().replace("mysql:\n  enabled: false", "mysql:\n  enabled: true")
+                .replace("mysql: true", "mysql: false")
                 .replace("default-sql: sqlite", "default-sql: mysql")
                 .replace("password-env: ''", "password-env: 'HOTCOCO_TEST_PASSWORD'");
         assertThrows(IllegalArgumentException.class, () -> Configuration.read(text, Map.of()));

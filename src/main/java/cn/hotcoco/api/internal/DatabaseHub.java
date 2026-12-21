@@ -18,6 +18,8 @@ final class DatabaseHub implements AutoCloseable {
     private final Backend<HikariDataSource> mysql;
     private final Backend<RedisClient> redis;
     private final List<Backend<?>> backends;
+    private final LocalMysql localMysql;
+    private final LocalRedis localRedis;
 
     DatabaseHub(Path directory, Settings settings) {
         this.settings = settings;
@@ -27,10 +29,21 @@ final class DatabaseHub implements AutoCloseable {
         var cache = settings.redis();
         sqlite = new Backend<>("SQLite", settings.sqliteEnabled() ? 1 : 0, limit,
                 () -> Clients.sqlite(directory, timeout));
-        mysql = new Backend<>("MySQL", database == null ? 0 : database.connections(), limit,
-                () -> Clients.mysql(database, timeout));
-        redis = new Backend<>("Redis", cache == null ? 0 : cache.connections(), limit,
-                () -> Clients.redis(cache, timeout));
+        var embedded = settings.embedded();
+        localMysql = embedded.mysql() ? new LocalMysql(directory, embedded) : null;
+        localRedis = embedded.redis() ? new LocalRedis(directory, embedded) : null;
+        if (localMysql != null) {
+            mysql = new Backend<>("MySQL", 3, limit, () -> Clients.mysql(localMysql.connection(), timeout), localMysql);
+        } else {
+            mysql = new Backend<>("MySQL", database == null ? 0 : database.connections(), limit,
+                    () -> Clients.mysql(database, timeout));
+        }
+        if (localRedis != null) {
+            redis = new Backend<>("Redis", 2, limit, () -> Clients.redis(localRedis.connection(), timeout), localRedis);
+        } else {
+            redis = new Backend<>("Redis", cache == null ? 0 : cache.connections(), limit,
+                    () -> Clients.redis(cache, timeout));
+        }
         backends = List.of(sqlite, mysql, redis);
     }
 
@@ -42,7 +55,7 @@ final class DatabaseHub implements AutoCloseable {
         var namespace = Namespace.of(plugin);
         var local = new ScopedSql(namespace, SqlDatabase.Dialect.SQLITE, sqlite);
         var remote = new ScopedSql(namespace, SqlDatabase.Dialect.MYSQL, mysql);
-        String prefix = settings.redis() == null ? "" : settings.redis().prefix();
+        String prefix = settings.redis() == null ? "hotcoco" : settings.redis().prefix();
         var cache = new ScopedRedis(prefix + ":" + namespace.id() + ":", redis);
         return new Scope(settings.preferMysql() ? remote : local, local, remote, cache);
     }
@@ -65,7 +78,11 @@ final class DatabaseHub implements AutoCloseable {
     }
 
     List<String> status() {
-        return backends.stream().map(Backend::status).toList();
+        var lines = new java.util.ArrayList<String>();
+        for (var backend : backends) lines.add(backend.status());
+        if (localMysql != null) lines.add(localMysql.status());
+        if (localRedis != null) lines.add(localRedis.status());
+        return List.copyOf(lines);
     }
 
     @Override public void close() {

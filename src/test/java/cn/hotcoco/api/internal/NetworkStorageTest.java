@@ -34,9 +34,12 @@ class NetworkStorageTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "HC_TEST_MYSQL_PORT", matches = "[0-9]+")
     void mysqlIsSelectedExplicitlyAndFailedTransferRollsBack() throws Exception {
-        var mysql = new Settings.Mysql("127.0.0.1", port("MYSQL"), "hotcoco_test", "hc_test",
+        var mysql = new Settings.Mysql("127.0.0.1", port("MYSQL"),
+                System.getenv().getOrDefault("HC_TEST_MYSQL_DATABASE", "hotcoco_test"),
+                System.getenv().getOrDefault("HC_TEST_MYSQL_USER", "hc_test"),
                 System.getenv("HC_TEST_MYSQL_PASSWORD"), "REQUIRED", 3);
-        var settings = new Settings(true, true, mysql, null, 64, 3000, 10);
+        // 和默认部署一致。包含首次建立加密连接的时间。
+        var settings = new Settings(true, true, mysql, null, 64, 5000, 10);
         try (var hub = new DatabaseHub(directory, settings)) {
             var db = hub.open("Test");
             var sql = db.sql();

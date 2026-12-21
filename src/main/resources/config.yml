@@ -1,4 +1,4 @@
-# HotcocoAPI 0.1 · 修改后完整重启服务器生效
+# HotcocoAPI 0.2 · 修改后完整重启服务器生效
 # 单服直接使用默认值。切换默认库不会搬运旧数据，请先备份和迁移。
 default-sql: sqlite
 
@@ -6,6 +6,8 @@ sqlite:
   enabled: true
   # 文件固定在 plugins/HotcocoAPI/hotcoco.db
 
+# 以下 mysql 和 redis 两段只控制外部服务。内置开关在文件末尾。
+# 选用外部服务前，请把下方对应的内置开关改成 false。
 mysql:
   enabled: false
   host: '127.0.0.1'
@@ -41,3 +43,17 @@ limits:
   timeout-ms: 5000
   # 停服时为所有数据库合计预留的收尾时间。
   shutdown-seconds: 15
+
+# 只支持 Linux x86_64 的内置服务。请使用普通用户开服，两个端口只监听本机。
+# 0.1 旧配置没有这一段时，两项均关闭。整段复制到旧文件末尾即可手动启用。
+# 切换默认库需单独修改开头的 default-sql。插件不会自动迁移已有数据。
+embedded:
+  mysql: true
+  redis: true
+  mysql-port: 13306
+  redis-port: 16379
+  # 控制 InnoDB 缓存和 Redis 数据量，进程总内存会更高。Redis 满后拒绝新增，不自动删键。
+  mysql-buffer-mib: 32
+  redis-memory-mib: 32
+  # 初次建库可能较慢，在后台等待服务启动的最长时间
+  startup-seconds: 120

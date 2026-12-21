@@ -6,10 +6,9 @@ folia-supported: true
 website: https://github.com/drangonmc/HotcocoAPI-Plugin
 description: 为 Hotcoco 插件提供统一的异步数据库服务
 commands:
-  hotcocoapi:
-    description: 查看数据库状态或立即发起检查
-    usage: /hotcocoapi [status|check]
-    permission: hotcocoapi.admin
+  hotcoco:
+    description: 查看 Hotcoco 功能和可用指令
+    usage: /hotcoco [功能] [子指令]
 permissions:
   hotcocoapi.admin:
     description: 查看数据库状态和发起连接检查

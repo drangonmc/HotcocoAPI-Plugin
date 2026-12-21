@@ -1,0 +1,54 @@
+{
+  "mysql": [
+    "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-linux-glibc2.28-x86_64-minimal.tar.xz",
+    "88a70ec3dd9b55a79c0767b352022de95ff9b6ba7db439b6a7577544b4dce160"
+  ],
+  "libaio1": [
+    "https://deb.debian.org/debian/pool/main/liba/libaio/libaio1_0.3.113-4_amd64.deb",
+    "d1476e4beab3d85f8a7d31de94c27472711ed3ef399ce70708e24b259426125b"
+  ],
+  "libnuma1": [
+    "https://deb.debian.org/debian/pool/main/n/numactl/libnuma1_2.0.16-1_amd64.deb",
+    "639e1ab6bd66ead40db8a22c332d7199679fa22db261cac34444eb8eb4c17dda"
+  ],
+  "redis-tools": [
+    "https://packages.redis.io/deb/pool/bookworm/r/re/redis-tools_7.2.17-1rl1~bookworm1_amd64.deb",
+    "3ceaf64c0e7adefc125d044ece542f175714197638282f0639196e587acb8bf5"
+  ],
+  "redis-server": [
+    "https://packages.redis.io/deb/pool/bookworm/r/re/redis-server_7.2.17-1rl1~bookworm1_amd64.deb",
+    "408ed4fee1a088d0e7bcfe0f402fa366a3282586987abce3f96ec0be47ce1f3d"
+  ],
+  "libcap2": [
+    "https://deb.debian.org/debian/pool/main/libc/libcap2/libcap2_2.66-4+deb12u3+b1_amd64.deb",
+    "8d684c673e7483802a5c447834b0df6fce006eb3a7109e1be412f5ad425bb24f"
+  ],
+  "libgcrypt20": [
+    "https://deb.debian.org/debian/pool/main/libg/libgcrypt20/libgcrypt20_1.10.1-3+deb12u1_amd64.deb",
+    "e7a56552139c693904a6f9712234c05fe918353273a7cbdb5e62f423ad71bb97"
+  ],
+  "libgpg-error0": [
+    "https://deb.debian.org/debian/pool/main/libg/libgpg-error/libgpg-error0_1.46-1_amd64.deb",
+    "89944ee11d7370ce6ef46fc52f094c4a6512eff8943ec4c6ebefeae6360ceada"
+  ],
+  "libsystemd0": [
+    "https://deb.debian.org/debian/pool/main/s/systemd/libsystemd0_252.39-1~deb12u2_amd64.deb",
+    "013c07514a9e4933b2d5c098018695a6aa42d085dbc483ce2c094a954c8a1b0a"
+  ],
+  "liblzma5": [
+    "https://deb.debian.org/debian/pool/main/x/xz-utils/liblzma5_5.4.1-1+deb12u1_amd64.deb",
+    "f96d8876b53ec89d76a992bc199679b818cf518225a768954d9451fb556a4eb7"
+  ],
+  "liblz4-1": [
+    "https://deb.debian.org/debian/pool/main/l/lz4/liblz4-1_1.9.4-1_amd64.deb",
+    "64cde86cef1deaf828bd60297839b59710b5cd8dc50efd4f12643caaee9389d3"
+  ],
+  "libzstd1": [
+    "https://deb.debian.org/debian/pool/main/libz/libzstd/libzstd1_1.5.4+dfsg2-5_amd64.deb",
+    "6315b5ac38b724a710fb96bf1042019398cb656718b1522279a5185ed39318fa"
+  ],
+  "libssl3": [
+    "https://deb.debian.org/debian/pool/main/o/openssl/libssl3_3.0.20-1~deb12u2_amd64.deb",
+    "89be24b41bff568ee6e7caf5680a3d808e80315ed92e407056ce0fa7a5bda025"
+  ]
+}

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'cn.hotcoco.api'
-version = '0.1.0'
+version = '0.2.0'
 
 repositories {
     mavenCentral()
@@ -66,9 +66,19 @@ test {
     jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+// 原生服务仅在构建机器上下载。游戏服从插件内直接解包，无需联网。
+def linuxRuntime = tasks.register('linuxRuntime', Exec) {
+    inputs.files('tools/linux_runtime.py', 'tools/linux-packages.json')
+    outputs.dir(layout.buildDirectory.dir('linux'))
+    def python = providers.environmentVariable('PYTHON').getOrElse(
+            System.getProperty('os.name').startsWith('Windows') ? 'python' : 'python3')
+    commandLine python, 'tools/linux_runtime.py'
+}
+
 jar { enabled = false }
 shadowJar {
     archiveClassifier = ''
+    from(linuxRuntime) { into 'native/linux-x64' }
     def libs = 'cn.hotcoco.api.internal.lib'
     relocate 'com.zaxxer.hikari', "${libs}.hikari"
     relocate 'redis.clients', "${libs}.redis"
@@ -91,12 +101,30 @@ sourceSets {
     smoke {
         compileClasspath = configurations.provided + files(tasks.named('sdkJar'))
     }
+    linuxTest {
+        compileClasspath = configurations.provided + files(tasks.named('shadowJar'))
+    }
 }
 tasks.register('smokeJar', Jar) {
     archiveClassifier = 'smoke'
     from sourceSets.smoke.output
 }
 check.dependsOn smokeClasses
+
+// 单独运行，避免普通构建在开发者电脑上启动服务。
+tasks.register('linuxCheck', JavaExec) {
+    group = 'verification'
+    description = '在临时目录实测 Linux 安装包的本地数据库'
+    dependsOn linuxTestClasses
+    classpath = sourceSets.linuxTest.output + sourceSets.linuxTest.compileClasspath
+    mainClass = 'cn.hotcoco.api.internal.LinuxCheck'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    doFirst {
+        if (System.getProperty('os.name') != 'Linux') {
+            throw new GradleException('linuxCheck 需要运行在 Linux x86_64 上')
+        }
+    }
+}
 
 wrapper {
     gradleVersion = '9.8.2'

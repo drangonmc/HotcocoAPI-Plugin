@@ -14,6 +14,7 @@ final class Backend<R extends AutoCloseable> {
     }
 
     private final String name;
+    private final LocalService local;
     private final Callable<R> factory;
     private final ThreadPoolExecutor workers;
     private final Set<CompletableFuture<?>> pending = ConcurrentHashMap.newKeySet();
@@ -26,6 +27,11 @@ final class Backend<R extends AutoCloseable> {
     private volatile Health health = new Health("尚未检查", false);
 
     Backend(String name, int threads, int capacity, Callable<R> factory) {
+        this(name, threads, capacity, factory, null);
+    }
+
+    Backend(String name, int threads, int capacity, Callable<R> factory, LocalService local) {
+        this.local = local;
         this.name = name;
         this.factory = factory;
         if (threads == 0) {
@@ -40,6 +46,7 @@ final class Backend<R extends AutoCloseable> {
     }
 
     private synchronized R client() throws Exception {
+        if (local != null) local.ensureRunning();
         if (resource == null) resource = factory.call();
         return resource;
     }
@@ -83,7 +90,10 @@ final class Backend<R extends AutoCloseable> {
                 health = next;
                 if (!next.equals(previous) && !workers.isShutdown()) {
                     if (next.ready()) logger.info(name + " 连接正常。");
-                    else logger.warning(name + " " + next.label() + "。不会自动切换数据库。");
+                    else {
+                        String detail = local == null ? "" : " " + local.status();
+                        logger.warning(name + " " + next.label() + "。不会自动切换数据库。" + detail);
+                    }
                 }
             } finally {
                 checking.set(false);
@@ -107,7 +117,11 @@ final class Backend<R extends AutoCloseable> {
                 while (!workers.awaitTermination(1, TimeUnit.DAYS)) {
                     // 即使用户回调忽略中断，也只能在它退出后安全关闭资源。
                 }
-                if (resource != null) resource.close();
+                try {
+                    if (resource != null) resource.close();
+                } finally {
+                    if (local != null) local.close();
+                }
                 closed.complete(null);
             } catch (Throwable failure) {
                 closed.completeExceptionally(failure);

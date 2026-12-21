@@ -3,19 +3,23 @@ package cn.hotcoco.probe;
 import cn.hotcoco.api.Databases;
 import cn.hotcoco.api.HotcocoAPI;
 import cn.hotcoco.api.sql.SqlDatabase;
-import org.bukkit.command.Command;
+import cn.hotcoco.api.command.HotcocoCommand;
+import cn.hotcoco.api.command.Registration;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.lang.reflect.Proxy;
 import java.time.Duration;
-
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 /** 只放在空的验收服。每次开服在专用表中累加一次，便于验证重启。 */
 public final class Probe extends JavaPlugin {
     private Databases db;
+    private Registration command;
 
     @Override public void onEnable() {
         // 前置插件若在启动时自行停用，Lophine 仍可能调用本插件的 onEnable。
@@ -31,12 +35,66 @@ public final class Probe extends JavaPlugin {
             return;
         }
         db = api.databases(this);
+        command = api.commands().register(this, "probe", "测试数据库和指令", "hotcocoprobe.console",
+                new HotcocoCommand() {
+                    @Override public void execute(CommandSender sender, List<String> args) {
+                        if (!(sender instanceof ConsoleCommandSender) || args.size() != 1) return;
+                        if (args.getFirst().equals("unregister")) {
+                            command.close();
+                            getLogger().info("PROBE UNREGISTERED");
+                        } else {
+                            runProbe(args.getFirst());
+                        }
+                    }
+
+                    @Override public List<String> suggest(CommandSender sender, List<String> args) {
+                        return List.of("online", "offline", "local", "unregister");
+                    }
+                });
+        try {
+            api.commands().register(this, "API", "冲突", "", (sender, args) -> {});
+            getLogger().severe("PROBE FAILED duplicate");
+        } catch (IllegalArgumentException expected) {
+            getLogger().info("PROBE DUPLICATE_REJECTED=true");
+        }
+        api.commands().register(this, "probe-stop", "仅限验收服测试插件卸载", "hotcocoprobe.console",
+                (sender, args) -> {
+                    if (sender instanceof ConsoleCommandSender) getServer().getPluginManager().disablePlugin(this);
+                });
+        verifyCommands();
         report("BOOT", increment(db.sqlite()));
     }
 
-    @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof ConsoleCommandSender) || args.length != 1) return true;
-        switch (args[0]) {
+    /** 使用实际的 Lophine 命令入口，模拟没有任何管理权限的发送者。 */
+    private void verifyCommands() {
+        var root = java.util.Objects.requireNonNull(getServer().getPluginCommand("hotcoco"));
+        var console = getServer().getConsoleSender();
+        var received = new ArrayList<String>();
+        var guest = (CommandSender) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{CommandSender.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "hasPermission", "isOp", "isPermissionSet" -> false;
+                    case "getName" -> "Guest";
+                    case "sendMessage" -> { received.add(java.util.Arrays.toString(args)); yield null; }
+                    default -> method.invoke(console, args);
+                });
+        var features = root.tabComplete(console, "hotcoco", new String[]{""});
+        var api = root.tabComplete(console, "hotcoco", new String[]{"API", "s"});
+        var probe = root.tabComplete(console, "hotcoco", new String[]{"probe", "on"});
+        if (!features.containsAll(List.of("api", "probe")) || !api.equals(List.of("status"))
+                || !probe.equals(List.of("online"))) throw new AssertionError("补全失败");
+        root.execute(guest, "hotcoco", new String[]{});
+        root.execute(guest, "hotcoco", new String[]{"api", "status"});
+        if (!root.tabComplete(guest, "hotcoco", new String[]{"api", ""}).isEmpty()
+                || root.tabComplete(guest, "hotcoco", new String[]{""}).contains("api")
+                || received.stream().anyMatch(s -> s.contains("/hotcoco api") || s.contains("SQLite"))
+                || received.stream().noneMatch(s -> s.contains("没有权限"))) {
+            throw new AssertionError("无权限的发送者不应看到管理功能");
+        }
+        getLogger().info("PROBE PERMISSIONS_AND_TAB=true");
+    }
+
+    private void runProbe(String action) {
+        switch (action) {
             case "online" -> {
                 report("MYSQL", increment(db.mysql()));
                 report("REDIS", db.redis().set("hello", "可可", Duration.ofMinutes(1))
@@ -55,7 +113,6 @@ public final class Probe extends JavaPlugin {
             }
             default -> getLogger().warning("Unknown verification command");
         }
-        return true;
     }
 
     private CompletableFuture<Integer> increment(SqlDatabase sql) {
