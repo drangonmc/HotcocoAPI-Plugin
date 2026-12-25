@@ -35,6 +35,7 @@ public final class Probe extends JavaPlugin {
             return;
         }
         db = api.databases(this);
+        api.commands().register(this, "demo", "交互帮助示例", "", new HelpDemo(this));
         command = api.commands().register(this, "probe", "测试数据库和指令", "hotcocoprobe.console",
                 new HotcocoCommand() {
                     @Override public void execute(CommandSender sender, List<String> args) {
@@ -89,6 +90,11 @@ public final class Probe extends JavaPlugin {
                 || received.stream().anyMatch(s -> s.contains("/hotcoco api") || s.contains("SQLite"))
                 || received.stream().noneMatch(s -> s.contains("没有权限"))) {
             throw new AssertionError("无权限的发送者不应看到管理功能");
+        }
+        if (!root.tabComplete(guest, "hotcoco", new String[]{"demo", "help", "a"}).isEmpty()
+                || root.tabComplete(guest, "hotcoco", new String[]{"demo", ""}).contains("admin")
+                || !root.tabComplete(console, "hotcoco", new String[]{"demo", "ad"}).equals(List.of("admin"))) {
+            throw new AssertionError("不同权限的帮助补全不正确");
         }
         getLogger().info("PROBE PERMISSIONS_AND_TAB=true");
     }

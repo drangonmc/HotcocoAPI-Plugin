@@ -1,18 +1,18 @@
-# HotcocoAPI 0.2.0
+# HotcocoAPI 0.3.0
 
-为 Hotcoco 生态提供统一的数据库服务和 `/hotcoco` 指令入口。适用 Minecraft Java 版 26.3、Lophine、Java 25。内置 MySQL 与 Redis 仅支持 Linux x86_64（AMD64），在 Debian 12 的隔离环境中实测。
+统一管理数据库、交互帮助和渐变文字。玩家输入 `/hotcoco help` 即可查看可用指令。适用 Minecraft Java 版 26.3、Lophine、Java 25。内置 MySQL 与 Redis 仅支持 Linux x86_64（AMD64），在 Debian 12 的隔离环境中实测。
 
 ## 新服怎么装
 
 1. 用普通 Linux 用户开服。确保插件目录能写入、能运行程序，面板允许启动子进程。安装包面向采用 glibc 2.34 或更高版本、具备常规 C++ 运行库的系统。未适配 Alpine 的 musl 环境、ARM 或 Windows 内置服务。
-2. 停服，将 **`HotcocoAPI-0.2.0.jar`** 放进 `plugins` 目录。带 `-sdk` 或 `-smoke` 的文件不用装。启动后会在后台解包并初始化两个数据库，不需要用系统包管理器安装，也不需要运行 Docker。HotcocoAPI 不会在开服时联网下载数据库。
+2. 停服，将 **`HotcocoAPI-0.3.0.jar`** 放进 `plugins` 目录。带 `-sdk` 或 `-smoke` 的文件不用装。启动后会在后台解包并初始化两个数据库，不需要用系统包管理器安装，也不需要运行 Docker。HotcocoAPI 不会在开服时联网下载数据库。
 3. 在控制台输入 `hotcoco api status`。初次建库需要一些时间，等 SQLite、MySQL、Redis 均显示连接正常，再开放依赖这些数据库的玩法。游戏内输入指令需在开头加 `/`。
 
 默认 SQL 库仍是 **SQLite**。需要 MySQL 的插件可以直接选用它。新服希望接入插件默认使用 MySQL 时，在写入业务数据前，把 `plugins/HotcocoAPI/config.yml` 顶部的 `default-sql` 改为 `mysql` 并完整重启。
 
-## 旧服从 0.1.0 升级
+## 旧服从 0.1.0 或 0.2.0 升级
 
-先完整停服并备份，替换旧插件文件，保留原来的 `plugins/HotcocoAPI` 文件夹。不要同时放两个版本。旧配置中缺少 `embedded` 时，两个内置服务都保持关闭，原来的 SQLite 或外部连接继续使用。
+从 0.2.0 升级无需更改数据库配置。先完整停服并备份，替换旧插件文件，保留原来的 `plugins/HotcocoAPI` 文件夹。不要同时放两个版本。旧配置中缺少 `embedded` 时，两个内置服务都保持关闭，原来的 SQLite 或外部连接继续使用。
 
 要在已有配置上启用，请把下面的整段加到文件末尾，第一行顶格。需要哪项就将它设为 `true`，另一项可以填 `false`。同一项启用内置服务前，必须把对应外部服务的 `enabled` 改为 `false`，避免选错数据。请勿重复添加同名段落。完整重启后生效。
 
@@ -28,6 +28,22 @@ embedded:
 ```
 
 **更换数据库不会迁移数据。** 已有余额、背包、公会等记录的服务器，应保留原来的默认库和连接，另外安排业务数据迁移，核对完成后再切换。想继续使用外部 MySQL 或 Redis 时，保留原连接信息，关闭相应的内置开关。所有接入插件共用同一套配置。没有接入的插件维持原样。
+
+## 交互帮助
+
+输入 **`/hotcoco help`** 打开总目录，或输入 **`/hotcoco <功能名> help`** 只看该功能。原有的 `/help` 保持不变。管理员可直接试用 `/hotcoco api help`。
+
+每页最多五条。鼠标悬停查看完整用法，点击指令只填入聊天框，确认后再发送。点击「详情」查看示例，再点「返回列表」回到原来的筛选和页码。橙色尖括号标必填参数，灰色方括号标选填参数。
+
+| 操作 | 示例 |
+| --- | --- |
+| 查看第 2 页 | `/hotcoco help 2` |
+| 搜索名称、分类、参数或说明 | `/hotcoco help search 数据库` |
+| 只看管理分类 | `/hotcoco api help category 管理` |
+| 查看指令详情 | `/hotcoco api help status` |
+| 输入拼错的名称，查看相近建议 | `/hotcoco api help stats` |
+
+只显示当前有权限的功能。分插件没有提供新版帮助资料时，会根据已有注册说明和对该玩家可见的补全生成基础列表。升级 API 不会自动生成业务参数。注册独立根命令前必须先问询用户意见，明确同意后才能注册。
 
 ## 常用指令
 
@@ -61,5 +77,7 @@ embedded:
 - 仅运行 SQLite 或接入外部服务时，两项 `embedded` 均可关闭。外部服务的主机、密码、证书和连接数请参考[中文默认配置](src/main/resources/config.yml)。
 
 ## 开发和验收
+
+分插件必须提供统一的可交互渐变帮助。请阅读[指令和帮助强制规定](docs/开发接入.md#统一指令与帮助强制规定)与[自研渐变色 API](docs/开发接入.md#自研渐变色-api)。同一套颜色可以用于聊天栏、箱子标题、物品名和说明。
 
 [开发接入](docs/开发接入.md) · [验收记录](docs/验收记录.md) · [原生程序来源](docs/Linux运行包.md) · [Lophine 实测版本](https://github.com/LophineLabs/Lophine/releases/tag/26.3-767e1d7b)

@@ -9,6 +9,14 @@ import java.util.List;
 public interface HotcocoCommand {
     void execute(CommandSender sender, List<String> args);
 
+    /** 分插件帮助的标题，留空使用注册插件名。 */
+    default String helpTitle() { return ""; }
+
+    /** 只调用一次。新功能必须提供完整条目。旧版实现默认进入兼容模式。 */
+    default List<HelpTopic> help() {
+        return List.of();
+    }
+
     default List<String> suggest(CommandSender sender, List<String> args) {
         return List.of();
     }

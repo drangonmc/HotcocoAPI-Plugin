@@ -3,6 +3,7 @@ package cn.hotcoco.api.internal;
 import cn.hotcoco.api.Databases;
 import cn.hotcoco.api.HotcocoAPI;
 import cn.hotcoco.api.command.HotcocoCommand;
+import cn.hotcoco.api.command.HelpTopic;
 import cn.hotcoco.api.command.HotcocoCommands;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -94,6 +95,14 @@ public final class HotcocoPlugin extends JavaPlugin implements Listener {
     }
 
     private final class ApiCommand implements HotcocoCommand {
+        @Override public List<HelpTopic> help() {
+            return List.of(
+                    HelpTopic.command("status", "查看数据库状态").category("管理")
+                            .details("查看各库最近一次检查、排队数量、失败次数和内置服务状态。").build(),
+                    HelpTopic.command("check", "检查数据库连接").category("管理")
+                            .details("立即发起一次后台检查。稍后用 status 查看结果。").build());
+        }
+
         @Override public void execute(CommandSender sender, List<String> args) {
             if (args.size() == 1 && args.getFirst().equalsIgnoreCase("check")) {
                 hub.check(getLogger());
@@ -102,7 +111,7 @@ public final class HotcocoPlugin extends JavaPlugin implements Listener {
                 tell(sender, "HotcocoAPI · 默认使用 " + defaultSql + " · 每 30 秒检查一次");
                 for (String line : hub.status()) tell(sender, line);
             } else {
-                tell(sender, "可用命令 /hotcoco api status 和 /hotcoco api check");
+                tell(sender, "输入 /hotcoco api help 查看用法。");
             }
         }
 

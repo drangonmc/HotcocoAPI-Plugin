@@ -68,6 +68,8 @@ class LifecycleTest {
             assertTrue(pending.isCompletedExceptionally());
         } finally {
             release.countDown();
+            // 第一次 close 已超时，等后台连接真正关闭后再让 JUnit 删除临时目录。
+            hub.close();
         }
     }
 
