@@ -5,10 +5,9 @@ import cn.hotcoco.api.command.HotcocoCommand;
 import cn.hotcoco.api.text.Gradient;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Material;
+import cn.hotcoco.api.ui.HotcocoUi;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.util.List;
@@ -17,7 +16,7 @@ import java.util.List;
 final class HelpDemo implements HotcocoCommand {
     private final Plugin owner;
     private static final Gradient GOLD = Gradient.hex("#FDBA74", "#F472B6", "#818CF8");
-    private static final Component TITLE = Gradient.BRAND.text("可可小铺 · 渐变展示");
+    private final HotcocoUi ui;
     private static final List<HelpTopic> TOPICS = List.of(
             HelpTopic.command("menu", "打开展示箱子").details("预览渐变标题、物品名称和说明。").build(),
             HelpTopic.command("home", "查看家园").arguments("[名称]").example("base").build(),
@@ -34,7 +33,7 @@ final class HelpDemo implements HotcocoCommand {
             HelpTopic.command("reload", "重载配置").category("管理").permission("hotcocoprobe.console").build(),
             HelpTopic.command("audit", "检查账目").category("管理").permission("hotcocoprobe.console").build());
 
-    HelpDemo(Plugin owner) { this.owner = owner; }
+    HelpDemo(Plugin owner, HotcocoUi ui) { this.owner = owner; this.ui = ui; }
 
     @Override public String helpTitle() { return "可可小镇"; }
     @Override public List<HelpTopic> help() { return TOPICS; }
@@ -46,16 +45,7 @@ final class HelpDemo implements HotcocoCommand {
             return;
         }
         if (args.getFirst().equals("menu") && sender instanceof Player player) {
-            player.getScheduler().run(owner, task -> {
-                var menu = owner.getServer().createInventory(null, 9, TITLE);
-                var paper = new ItemStack(Material.PAPER);
-                var meta = paper.getItemMeta();
-                meta.displayName(GOLD.text("热可可兑换券"));
-                meta.lore(List.of(Gradient.BRAND.text("仅供验收展示")));
-                paper.setItemMeta(meta);
-                menu.setItem(4, paper);
-                player.openInventory(menu);
-            }, null);
+            new MenuDemo(owner, ui).main(player);
         }
         target.sendMessage(GOLD.text("可可示例").append(Component.text(" · DEMO " + String.join(" ", args))));
     }

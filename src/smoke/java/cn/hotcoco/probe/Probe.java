@@ -35,7 +35,7 @@ public final class Probe extends JavaPlugin {
             return;
         }
         db = api.databases(this);
-        api.commands().register(this, "demo", "交互帮助示例", "", new HelpDemo(this));
+        api.commands().register(this, "demo", "交互帮助示例", "", new HelpDemo(this, api.ui()));
         command = api.commands().register(this, "probe", "测试数据库和指令", "hotcocoprobe.console",
                 new HotcocoCommand() {
                     @Override public void execute(CommandSender sender, List<String> args) {
@@ -49,7 +49,7 @@ public final class Probe extends JavaPlugin {
                     }
 
                     @Override public List<String> suggest(CommandSender sender, List<String> args) {
-                        return List.of("online", "offline", "local", "unregister");
+                        return List.of("online", "offline", "local", "inventory", "unregister");
                     }
                 });
         try {
@@ -101,6 +101,18 @@ public final class Probe extends JavaPlugin {
 
     private void runProbe(String action) {
         switch (action) {
+            case "inventory" -> {
+                for (var player : getServer().getOnlinePlayers()) {
+                    player.getScheduler().run(this, ignored -> {
+                        int count = 0;
+                        for (var stack : player.getInventory().getContents()) {
+                            if (stack != null && !stack.getType().isAir()) count += stack.getAmount();
+                        }
+                        int cursor = player.getItemOnCursor().getType().isAir() ? 0 : player.getItemOnCursor().getAmount();
+                        getLogger().info("PROBE BAG " + player.getName() + " count=" + count + " cursor=" + cursor);
+                    }, null);
+                }
+            }
             case "online" -> {
                 report("MYSQL", increment(db.mysql()));
                 report("REDIS", db.redis().set("hello", "可可", Duration.ofMinutes(1))

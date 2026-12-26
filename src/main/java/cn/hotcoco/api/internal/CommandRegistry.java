@@ -3,6 +3,8 @@ package cn.hotcoco.api.internal;
 import cn.hotcoco.api.command.HotcocoCommand;
 import cn.hotcoco.api.command.HotcocoCommands;
 import cn.hotcoco.api.command.Registration;
+import cn.hotcoco.api.ui.UiText;
+import cn.hotcoco.api.ui.UiTone;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
@@ -147,6 +149,6 @@ final class CommandRegistry implements HotcocoCommands {
     }
 
     static void tell(Audience target, String message) {
-        target.sendMessage(Component.text(message));
+        UiText.send(target, "Hotcoco", UiTone.WARNING, message);
     }
 }

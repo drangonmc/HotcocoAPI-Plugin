@@ -4,12 +4,12 @@ main: cn.hotcoco.api.internal.HotcocoPlugin
 api-version: '26.3'
 folia-supported: true
 website: https://github.com/drangonmc/HotcocoAPI-Plugin
-description: Hotcoco 数据库、交互帮助与渐变文字服务
+description: Hotcoco 数据库、交互帮助、渐变文字与统一箱子界面
 commands:
   hotcoco:
     description: 查看 Hotcoco 功能和可用指令
     usage: /hotcoco help 或 /hotcoco <功能> help
 permissions:
   hotcocoapi.admin:
-    description: 查看数据库状态和发起连接检查
+    description: 打开管理面板、试用选人、查看数据库状态和发起连接检查
     default: op
