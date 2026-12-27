@@ -217,8 +217,17 @@ public final class ChestService implements HotcocoUi, Listener {
                                 found -> showPlayers(owner, who, picker, roster, found, term)),
                         who -> showPlayers(owner, who, picker, roster, filtered, keyword)),
                 p -> showPlayers(owner, p, picker, roster, roster, ""));
+        UiButton guide = picker.guide();
+        if (guide == null) {
+            guide = GuideBook.builder("选人说明", "操作技巧", "在线玩家优先，离线玩家也可以选择")
+                    .field("查找玩家", "左键望远镜输入名字或 UUID")
+                    .field("清空搜索", "右键望远镜")
+                    .field("点击头像", picker.hint())
+                    .field("当前结果", filtered.size() + " 位玩家")
+                    .build();
+        }
         var builder = ChestMenu.child(picker.title(), picker.back(), picker.home())
-                .access(picker.access()).button(ChestLayout.FEATURE, search);
+                .access(picker.access()).guide(guide).button(ChestLayout.TOP_CENTER, search);
         if (filtered.isEmpty()) {
             builder.button(22, UiButton.of(org.bukkit.Material.PAPER, "○", "未找到玩家", UiTone.MUTED)
                     .description("点击上方望远镜重新搜索").build());

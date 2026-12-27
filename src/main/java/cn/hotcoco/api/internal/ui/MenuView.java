@@ -83,10 +83,10 @@ final class MenuView implements InventoryHolder {
             if (n < content.length || buttons[slot] != null) put(slot, n < content.length ? content[n] : null);
         }
         page = next;
-        if (page.multiple()) {
-            put(menu.layout().previous(), navigation(false, this::render));
-            put(menu.layout().next(), navigation(true, this::render));
-        }
+        // 物品和绑定必须同时替换，尤其是从第二页返回首页时。
+        if (menu.showsGuide(page.number())) put(menu.layout().guide(), menu.guide());
+        else if (page.hasPrevious()) put(menu.layout().previous(), navigation(false, this::render));
+        if (page.multiple()) put(menu.layout().next(), navigation(true, this::render));
     }
 
     private UiButton navigation(boolean forward, IntConsumer move) {

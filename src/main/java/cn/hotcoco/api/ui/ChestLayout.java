@@ -6,7 +6,9 @@ import java.util.Set;
 
 /** 槽位均从 0 开始。六行主菜单的第一个内部位置是 10，即服主看到的第 11 格。 */
 public record ChestLayout(int rows) {
-    public static final int BACK = 0, FEATURE = 4, BELL = 8, FIRST = 10;
+    public static final int BACK = 0, TOP_CENTER = 4, BELL = 8, FIRST = 10;
+    /** 兼容 0.4 的顶中下标。说明书的位置请使用 guide()。 */
+    public static final int FEATURE = TOP_CENTER;
     public static final int CONFIRM = 11, SUBJECT = 13, CANCEL = 15;
     public static final ChestLayout STANDARD = new ChestLayout(6);
     public static final ChestLayout DIALOG = new ChestLayout(3);
@@ -17,7 +19,8 @@ public record ChestLayout(int rows) {
 
     public static ChestLayout rows(int rows) { return new ChestLayout(rows); }
     public int size() { return rows * 9; }
-    public int topCenter() { return FEATURE; }
+    public int topCenter() { return TOP_CENTER; }
+    public int guide() { return previous(); }
     public int bottomCenter() { return size() - 5; }
     public int previous() { return size() - 9; }
     public int next() { return size() - 1; }

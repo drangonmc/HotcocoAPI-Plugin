@@ -30,6 +30,7 @@ public final class UiButton {
     private final List<Component> lore;
     private final Map<UiClick, Binding> actions;
     private final boolean locked;
+    private final boolean guide;
 
     private UiButton(Builder builder) {
         material = builder.material;
@@ -37,6 +38,7 @@ public final class UiButton {
         name = normal(builder.name);
         actions = Map.copyOf(builder.actions);
         locked = builder.disabled;
+        guide = builder.guide;
         var lines = new ArrayList<>(builder.lines);
         if ((!actions.isEmpty() || locked) && !lines.isEmpty()) lines.add(Component.empty());
         for (UiClick key : UiClick.values()) {
@@ -70,6 +72,27 @@ public final class UiButton {
                 player.online() ? UiTone.PLAYER.color : NOTE).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD)));
     }
 
+    /** 旧入口仍响应原按键。只替换展示材质，锁定原因和提示不变。 */
+    private UiButton(UiButton original) {
+        material = Material.BOOK;
+        template = null;
+        guide = true;
+        locked = original.locked;
+        name = original.name.append(Component.text(" [功能说明]", LABEL)
+                .decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false));
+        actions = original.actions;
+        lore = original.lore;
+    }
+
+    UiButton asBook() {
+        if (guide) return this;
+        if (locked || !actions.isEmpty()) return new UiButton(this);
+        var builder = new Builder(Material.BOOK, null, name).badge("[功能说明]");
+        builder.lines.addAll(lore);
+        return builder.asBook("在聊天栏查看完整说明", null);
+    }
+
+
     public Material material() { return material; }
     public Component name() { return name; }
     public List<Component> lore() { return lore; }
@@ -94,6 +117,7 @@ public final class UiButton {
         private final EnumMap<UiClick, Binding> actions = new EnumMap<>(UiClick.class);
         private final EnumMap<UiClick, String> muted = new EnumMap<>(UiClick.class);
         private boolean disabled;
+        private boolean guide;
         private String reason;
 
         private Builder(Material material, ItemStack template, Component name) {
@@ -138,6 +162,11 @@ public final class UiButton {
             actions.clear();
             muted.clear();
             return build();
+        }
+
+        UiButton asBook(String hint, String feature) {
+            guide = true;
+            return left(hint, GuideBook.show(name, List.copyOf(lines), feature)).build();
         }
 
         public UiButton build() { return new UiButton(this); }

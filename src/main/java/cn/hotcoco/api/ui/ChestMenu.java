@@ -18,14 +18,33 @@ public final class ChestMenu {
     private final Map<Integer, UiButton> fixed;
     private final List<Integer> slots;
     private final Page first;
+    private final UiButton guide;
     private final IntFunction<UiButton> renderer;
     private final java.util.function.Predicate<Player> access;
 
     private ChestMenu(Builder b) {
         kind = b.kind;
-        title = b.title;
+        String status = switch (kind) {
+            case MAIN -> "主界面";
+            case CHILD -> "功能";
+            case CONFIRM -> "请核对";
+        };
+        if (b.renderer != null) status = b.total == 0 ? "暂无内容" : "共 " + b.total + " 条";
+        title = ChestTitle.normalize(b.title, status, kind == Kind.CONFIRM);
         layout = b.layout;
-        fixed = Map.copyOf(b.fixed);
+        var buttons = new HashMap<>(b.fixed);
+        UiButton intro = b.guide;
+        // 兼容旧插件手动放置的普通书。搜索、分类等其他功能物品不移动。
+        if (kind != Kind.CONFIRM && intro == null) {
+            for (int slot : new int[]{layout.guide(), layout.topCenter()}) {
+                UiButton old = buttons.get(slot);
+                if (old != null && old.material() == Material.BOOK) {
+                    intro = buttons.remove(slot);
+                    break;
+                }
+            }
+        }
+        fixed = Map.copyOf(buttons);
         renderer = b.renderer;
         access = b.access;
         slots = b.order == null ? layout.content(fixed.keySet()) : b.order;
@@ -34,13 +53,24 @@ public final class ChestMenu {
             if (layout.border(slot) || fixed.containsKey(slot)) throw new IllegalArgumentException("列表槽位与边框或固定入口冲突");
         }
         first = Page.of(b.total, Math.max(1, slots.size()), b.page);
-        if (first.multiple() && (fixed.containsKey(layout.previous()) || fixed.containsKey(layout.next()))) {
-            throw new IllegalArgumentException("多页菜单需要保留左下角和右下角");
+        if (kind != Kind.CONFIRM && fixed.containsKey(layout.guide())) {
+            throw new IllegalArgumentException("左下角用于说明书和上一页，请使用 guide(...) 设置说明");
         }
+        if (first.multiple() && fixed.containsKey(layout.next())) {
+            throw new IllegalArgumentException("多页菜单右下角用于下一页");
+        }
+        if (kind == Kind.CONFIRM) guide = null;
+        else if (intro != null) guide = intro.asBook();
+        else guide = GuideBook.standard(kind == Kind.MAIN, first.multiple());
     }
 
-    public static Builder main(Component title, UiButton feature) {
-        return new Builder(Kind.MAIN, title, ChestLayout.STANDARD, null, null).button(ChestLayout.FEATURE, feature);
+    /** 保留 0.4 的调用签名，原来的顶中介绍移到第一页左下角并转为普通书。 */
+    public static Builder main(Component title, UiButton guide) {
+        return main(title).guide(guide);
+    }
+
+    public static Builder main(Component title) {
+        return new Builder(Kind.MAIN, title, ChestLayout.STANDARD, null, null);
     }
 
     public static Builder child(Component title, Consumer<Player> back, Consumer<Player> home) {
@@ -57,6 +87,9 @@ public final class ChestMenu {
     public Map<Integer, UiButton> fixed() { return fixed; }
     public List<Integer> slots() { return slots; }
     public Page first() { return first; }
+    /** 首屏专用，确认框不提供说明书。 */
+    public UiButton guide() { return guide; }
+    public boolean showsGuide(int page) { return guide != null && page == 1; }
     public UiButton entry(int index) { return renderer.apply(index); }
     public boolean allowed(Player player) { return access.test(player); }
 
@@ -69,6 +102,7 @@ public final class ChestMenu {
         private List<Integer> order;
         private int total;
         private int page = 1;
+        private UiButton guide;
         private IntFunction<UiButton> renderer;
         private java.util.function.Predicate<Player> access = player -> true;
 
@@ -97,6 +131,13 @@ public final class ChestMenu {
         public Builder rows(int rows) {
             if (kind == Kind.CONFIRM) throw new IllegalStateException("确认框固定三行");
             layout = ChestLayout.rows(rows);
+            return this;
+        }
+
+        /** 用 GuideBook.builder(...).build() 提供首页说明，无需自己占用分页格。 */
+        public Builder guide(UiButton book) {
+            if (kind == Kind.CONFIRM) throw new IllegalStateException("确认框不放说明书");
+            guide = Objects.requireNonNull(book);
             return this;
         }
 

@@ -1,6 +1,5 @@
 package cn.hotcoco.api.internal;
 
-import cn.hotcoco.api.text.Gradient;
 import cn.hotcoco.api.ui.*;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -9,8 +8,8 @@ import org.bukkit.plugin.Plugin;
 
 /** 管理员入口只查询状态和演示选人，不直接修改任何业务数据。 */
 final class ApiMenus {
-    private static final Component TITLE = Gradient.BRAND.text("HotcocoAPI · 管理面板");
-    private static final Component PLAYERS = Gradient.BRAND.text("HotcocoAPI · 选择玩家");
+    private static final Component TITLE = ChestTitle.of("✦", "HotcocoAPI", "管理面板");
+    private static final Component PLAYERS = ChestTitle.of("●", "选择玩家", "在线优先", ChestTitle.TEAL);
     private final Plugin owner;
     private final DatabaseHub hub;
     private final HotcocoUi ui;
@@ -28,19 +27,26 @@ final class ApiMenus {
     }
 
     private UiButton statusBook() {
-        var book = UiButton.of(Material.BOOK, "✦", "数据库状态").field("默认数据库", defaultSql);
-        for (String status : hub.status()) book.description(status);
-        return book.on(UiClick.LEFT, "重新检查并刷新状态", UiSound.CHANGE, this::refresh).build();
+        var book = GuideBook.builder("数据库状态", "管理员必读", "查看连接情况，右键发起后台检查")
+                .field("默认数据库", Component.text(defaultSql, UiTone.SUCCESS.color));
+        for (String status : hub.status()) {
+            int split = status.indexOf(" · ");
+            if (split > 0) book.field(status.substring(0, split), status.substring(split + 3));
+        }
+        return book.command("/hotcoco api status")
+                .help("api", "在聊天栏查看管理帮助")
+                .right("重新检查并刷新状态", this::refresh).build();
     }
 
     private void refresh(Player player) {
         var current = player.getOpenInventory().getTopInventory();
         hub.check(owner.getLogger());
-        current.setItem(ChestLayout.FEATURE, statusBook().display());
+        int guideSlot = ChestLayout.STANDARD.guide();
+        current.setItem(guideSlot, statusBook().display());
         // 只更新仍在看的这本书，不重开窗口，也不在关闭菜单后抢回玩家视图。
         player.getScheduler().runDelayed(owner, task -> {
             if (allowed(player) && player.getOpenInventory().getTopInventory().getHolder(false) == current.getHolder(false)) {
-                current.setItem(ChestLayout.FEATURE, statusBook().display());
+                current.setItem(guideSlot, statusBook().display());
             }
         }, null, 10L);
     }

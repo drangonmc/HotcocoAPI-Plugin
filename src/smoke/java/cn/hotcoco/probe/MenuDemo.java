@@ -1,6 +1,6 @@
 package cn.hotcoco.probe;
 
-import cn.hotcoco.api.text.Gradient;
+import net.kyori.adventure.text.Component;
 import cn.hotcoco.api.ui.*;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -30,9 +30,13 @@ final class MenuDemo {
     }
 
     void main(Player viewer) {
-        var main = ChestMenu.main(Gradient.BRAND.text("可可商铺 · 展示"),
-                UiButton.of(Material.BOOK, "✦", "商铺目录").description("查看商铺的全部商品")
-                        .left("进入商品列表", this::market).build());
+        var main = ChestMenu.main(ChestTitle.of("⌂", "可可商铺", "演示", ChestTitle.TEAL),
+                GuideBook.builder("商铺说明", "操作技巧", "浏览示例商品，查看商铺规则")
+                        .field("商品列表", "点击箱子进入")
+                        .field("收件人", "通过望远镜查找玩家")
+                        .warning("示例不会实际扣款或发货")
+                        .command("/hotcoco demo help")
+                        .help("demo", "在聊天栏查看交互帮助").build());
         main.notification(UiControls.bell("有 1 条新提醒", p -> UiText.send(p, "商铺", INFO, "欢迎使用演示商铺")));
         main.button(10, UiButton.of(Material.OAK_DOOR, "⌂", "公会驻地", TRAVEL)
                 .field("驻地系统等级", "0 / 6").description("选择并传送至已绑定的公会驻地")
@@ -59,14 +63,22 @@ final class MenuDemo {
                                 new PlayerChoice(new java.util.UUID(0, 4), "OfflineShop"))).build())).build());
         main.button(32, UiButton.of(Material.SHIELD, "◆", "公会列表")
                 .left("浏览公会", this::guilds).build());
+        main.button(19, UiButton.of(Material.PAPER, "✦", "上架说明").left("查看上架示例", this::sell).build());
+        main.button(20, UiButton.of(Material.OAK_SIGN, "⌂", "商铺街").left("查看商铺示例", this::shops).build());
+        main.button(21, UiButton.of(Material.REPEATER, "⚙", "经营规则").left("查看管理示例", this::rules).build());
         ui.open(owner, viewer, main.build());
     }
 
     private void market(Player viewer) {
-        var menu = ChestMenu.child(Gradient.BRAND.text("商品列表"), this::main, this::main);
-        int total = filtered ? 28 : 57;
+        int total = filtered ? 28 : 142;
         var entries = IntStream.rangeClosed(1, total).mapToObj(n -> "商品 " + n)
                 .filter(label -> label.contains(keyword)).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        var menu = ChestMenu.child(ChestTitle.of("✦", "玩家市场", entries.size() + " 件在售"), this::main, this::main)
+                .guide(GuideBook.builder("逛市场小贴士", "操作技巧", "左键查看购买确认，右键查看商品详情")
+                        .field("快速翻页", Component.text("Shift+左键", INFO.color), "直达首页或末页")
+                        .field("一键清空", "右键望远镜清搜索，右键漏斗清筛选")
+                        .field("收货方式", Component.text("成交商品统一进领取箱，绝不掉地", SUCCESS.color))
+                        .command("/hotcoco market").build());
         if (sort == 1) entries.sort(String::compareTo);
         if (!descending) java.util.Collections.reverse(entries);
         menu.button(2, UiControls.category(Material.GOLDEN_APPLE, "全部商品", "浏览当前分类", total, true, this::market, this::market));
@@ -81,13 +93,61 @@ final class MenuDemo {
         menu.items(entries.size(), i -> UiControls.product(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, 8),
                         entries.get(i), 8, "2,400 金币", "300/个", "DragonHua", "11 小时 24 分")
                 .left("查看购买确认", p -> confirm(p, "购买" + entries.get(i), this::market))
-                .right("查看物品属性", p -> UiText.send(p, "商铺", INFO, "附魔金苹果 ×8"))
+                .right("查看物品属性", p -> detail(p, entries.get(i)))
                 .on(SHIFT_LEFT, "加入关注收藏", UiSound.CHANGE, p -> UiText.send(p, "商铺", SUCCESS, "已演示收藏")).build());
         ui.open(owner, viewer, menu.build());
     }
 
+    // 以下金额和规则只用于说明卡排版，不读取或修改真实市场数据。
+    private void sell(Player viewer) {
+        var book = GuideBook.builder("上架说明", "功能贴士", "将主手整叠或部分物品寄售到全服市场")
+                .field("当前税率", Component.text("5%", WARNING.color), "上架时锁定，成交扣除")
+                .field("在售上限", Component.text("20 份", UiText.VALUE), "一口价保留 7 天")
+                .field("快捷调数", Component.text("Shift+左/右键 ±10", INFO.color))
+                .warning("拍卖有人出价后不可改价或撤回")
+                .command("/hotcoco market sell").build();
+        ui.open(owner, viewer, ChestMenu.child(ChestTitle.of("✦", "上架", "一口价"), this::main, this::main)
+                .guide(book).build());
+    }
+
+    private void shops(Player viewer) {
+        var book = GuideBook.builder("商铺说明", "合伙规则", "多名玩家共用店铺货架与招牌，账务各自独立")
+                .field("合伙名额", Component.text("最多 5 人", UiText.VALUE), "待接受邀请也占席")
+                .field("收款归属", Component.text("谁上架谁收款", SUCCESS.color), "店主不抽成")
+                .field("修改费用", Component.text("改名 5 金币", WARNING.color), "简介或招牌免费")
+                .warning("关店或离店后在售商品转为个人寄售")
+                .command("/hotcoco market shop").build();
+        var close = UiControls.danger(Material.BARRIER, "关闭商铺", "此操作不可撤销", "", p ->
+                ui.confirm(owner, p, new Confirmation(ChestTitle.of("⚠", "确认关闭商铺", "不可撤销", ChestTitle.RED),
+                        UiButton.of(Material.OAK_SIGN, "⌂", "关闭商铺", DANGER)
+                                .description("仅演示，不会关闭实际商铺").build(),
+                        this::shops, this::main, who -> who.hasPermission("hotcocoprobe.console"),
+                        who -> UiText.send(who, "商铺", INFO, "演示已确认"), this::shops)));
+        ui.open(owner, viewer, ChestMenu.child(ChestTitle.of("⌂", "商铺街", "暂无店铺", ChestTitle.TEAL),
+                this::main, this::main).guide(book).button(22, close).build());
+    }
+
+    private void rules(Player viewer) {
+        var book = GuideBook.builder("规则修改说明", "管理员必读", "调整税率与交易限额，重启后仍然保留")
+                .field("生效范围", Component.text("仅作用于新上架与新开店操作", WARNING.color))
+                .field("安全备份", Component.text("自动备份 config.before-menu.yml", SUCCESS.color))
+                .field("异常核对", Component.text("/hotcoco market audit", INFO.color))
+                .warning("禁止在运行中更改币种或小数位数")
+                .command("/hotcoco market help category 管理").build();
+        ui.open(owner, viewer, ChestMenu.child(ChestTitle.of("⚙", "经营规则", "管理员"), this::main, this::main)
+                .access(p -> p.hasPermission("hotcocoprobe.console")).guide(book).build());
+    }
+
+    private void detail(Player viewer, String label) {
+        int number = 1041 + Integer.parseInt(label.substring(3));
+        var title = ChestTitle.of("◆", "商品详情", "#" + number + " · 限时拍卖", ChestTitle.ORANGE);
+        ui.open(owner, viewer, ChestMenu.child(title, this::market, this::main)
+                .button(22, UiButton.of(Material.ENCHANTED_GOLDEN_APPLE, "◆", label, ITEM)
+                        .description("附魔金苹果 ×8").build()).build());
+    }
+
     private void guilds(Player viewer) {
-        var menu = ChestMenu.child(Gradient.BRAND.text("公会列表"), this::main, this::main)
+        var menu = ChestMenu.child(ChestTitle.of("◆", "公会列表", "共 28 个"), this::main, this::main)
                 .leadingAction(UiButton.of(Material.WRITABLE_BOOK,"✎","创建公会")
                         .left("查看创建要求并确认", p -> confirm(p,"创建公会",this::guilds)).build())
                 .items(28, i -> UiButton.of(Material.SHIELD,"◆","公会 " + (i+1))
@@ -100,7 +160,8 @@ final class MenuDemo {
                 .left("传送至此位置", p -> UiText.send(p, "驻地", INFO, "仅作传送演示"))
                 .right("切换访问权限", p -> UiText.send(p, "驻地", INFO, "仅作权限演示"))
                 .on(SHIFT_RIGHT, "删除传送点前确认", UiSound.CLICK, p -> confirm(p, "删除传送点", this::destinations)).build();
-        ui.open(owner, viewer, ChestMenu.child(Gradient.BRAND.text("驻地列表"), this::main, this::main).button(10,entry).build());
+        ui.open(owner, viewer, ChestMenu.child(ChestTitle.of("⌂", "驻地列表", "主世界", ChestTitle.TEAL),
+                this::main, this::main).button(10,entry).build());
     }
 
     private void players(Player viewer) {
@@ -113,7 +174,8 @@ final class MenuDemo {
                         "◆", action, WARNING)
                 .field("本次费用", action.startsWith("购买") ? "2,400 金币" : "无")
                 .description("演示操作，不会扣款或更改数据").build();
-        ui.confirm(owner, viewer, new Confirmation(Gradient.BRAND.text("确认操作"), subject, previous, this::main,
+        ui.confirm(owner, viewer, new Confirmation(ChestTitle.of("⚠", "确认操作", action, ChestTitle.RED),
+                subject, previous, this::main,
                 p -> p.hasPermission("hotcocoprobe.console"), p -> {
                     owner.getLogger().info("UI CONFIRMED " + action);
                     UiText.send(p, "确认", SUCCESS, "演示完成 " + action);

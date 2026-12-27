@@ -14,6 +14,7 @@ import java.util.function.Predicate;
 public final class PlayerPicker {
     private final Component title;
     private final String hint;
+    private final UiButton guide;
     private final Consumer<Player> back;
     private final Consumer<Player> home;
     private final BiConsumer<Player, PlayerChoice> selected;
@@ -23,6 +24,7 @@ public final class PlayerPicker {
     private PlayerPicker(Builder builder) {
         title = builder.title;
         hint = builder.hint;
+        guide = builder.guide;
         back = builder.back;
         home = builder.home;
         selected = builder.selected;
@@ -37,6 +39,7 @@ public final class PlayerPicker {
 
     public Component title() { return title; }
     public String hint() { return hint; }
+    public UiButton guide() { return guide; }
     public Consumer<Player> back() { return back; }
     public Consumer<Player> home() { return home; }
     public BiConsumer<Player, PlayerChoice> selected() { return selected; }
@@ -47,6 +50,7 @@ public final class PlayerPicker {
     public static final class Builder {
         private Component title = Component.text("选择玩家");
         private String hint = "选择这位玩家";
+        private UiButton guide;
         private final Consumer<Player> back;
         private final Consumer<Player> home;
         private final BiConsumer<Player, PlayerChoice> selected;
@@ -60,6 +64,8 @@ public final class PlayerPicker {
         }
 
         public Builder title(Component value) { title = Objects.requireNonNull(value); return this; }
+        /** 可按业务定制说明，未填写时由 API 提供搜索和选择说明。 */
+        public Builder guide(UiButton value) { guide = Objects.requireNonNull(value).asBook(); return this; }
         public Builder hint(String value) {
             if (value.isBlank()) throw new IllegalArgumentException("请说明选择后的操作");
             hint = value;
