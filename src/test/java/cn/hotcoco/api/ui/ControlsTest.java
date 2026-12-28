@@ -46,6 +46,17 @@ class ControlsTest {
         assertNull(locked.binding(UiClick.SHIFT_RIGHT));
     }
 
+    @Test void playerSkinComesFromExplicitIdentityAndSurvivesMergedGuides() {
+        var id = java.util.UUID.randomUUID();
+        var choice = new PlayerChoice(id, "Cocoa", true);
+        var panel = UiControls.member(choice, "店主", "").left("查看店铺", p -> {}).build();
+        var tips = GuideBook.builder("店铺说明","规则","谁上架谁收款").build();
+        assertEquals(id, panel.withGuide(tips).skinId());
+        assertEquals(id, UiButton.of(Material.PLAYER_HEAD,"●","卖家").skin(id).build().skinId());
+        assertNull(UiButton.of(Material.PLAYER_HEAD,"●","通用按钮").build().skinId());
+        assertThrows(IllegalArgumentException.class, () -> UiButton.of(Material.BOOK,"◆","资料").skin(id));
+    }
+
     @Test void confirmationHasExactlyFiveDisplayItemsIncludingNavigation() {
         var dialog = new Confirmation(Component.text("确认"), UiButton.of(Material.BOOK,"◆","建会").build(),
                 p -> {},p -> {},p -> true,p -> {},p -> {}).menu();

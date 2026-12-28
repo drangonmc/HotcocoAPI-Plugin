@@ -12,6 +12,17 @@ import java.util.function.IntFunction;
 public final class ChestMenu {
     public enum Kind { MAIN, CHILD, CONFIRM }
 
+    /** 只保存初始值和回调，当前数值属于每个独立窗口。 */
+    public record Adjustment(int row, AmountRow initial,
+                             java.util.function.BiConsumer<Player, AmountRow> changed) {
+        public Adjustment {
+            Objects.requireNonNull(initial);
+            Objects.requireNonNull(changed);
+        }
+        public int center() { return (row - 1) * 9 + 4; }
+    }
+
+    private final List<Adjustment> adjustments;
     private final Kind kind;
     private final Component title;
     private final ChestLayout layout;
@@ -19,6 +30,7 @@ public final class ChestMenu {
     private final List<Integer> slots;
     private final Page first;
     private final UiButton guide;
+    private final int guideSlot;
     private final IntFunction<UiButton> renderer;
     private final java.util.function.Predicate<Player> access;
 
@@ -33,38 +45,43 @@ public final class ChestMenu {
         title = ChestTitle.normalize(b.title, status, kind == Kind.CONFIRM);
         layout = b.layout;
         var buttons = new HashMap<>(b.fixed);
-        UiButton intro = b.guide;
-        // 兼容旧插件手动放置的普通书。搜索、分类等其他功能物品不移动。
-        if (kind != Kind.CONFIRM && intro == null) {
-            for (int slot : new int[]{layout.guide(), layout.topCenter()}) {
-                UiButton old = buttons.get(slot);
-                if (old != null && old.material() == Material.BOOK) {
-                    intro = buttons.remove(slot);
-                    break;
-                }
+        guide = b.guide;
+        guideSlot = guide == null ? -1 : b.guideSlot;
+        if (guide != null) {
+            layout.check(guideSlot);
+            if (guideSlot == layout.bottomCenter() || kind == Kind.CHILD && guideSlot == ChestLayout.BACK) {
+                throw new IllegalArgumentException("说明不能占用返回键");
             }
+            buttons.merge(guideSlot, guide, UiButton::withGuide);
         }
         fixed = Map.copyOf(buttons);
         renderer = b.renderer;
         access = b.access;
-        slots = b.order == null ? layout.content(fixed.keySet()) : b.order;
+        adjustments = List.copyOf(b.adjustments);
+        Set<Integer> occupied = fixed.keySet();
+        if (!adjustments.isEmpty()) {
+            occupied = new HashSet<>(occupied);
+            for (var row : adjustments) {
+                if (row.row() <= 1 || row.row() >= layout.rows()) {
+                    throw new IllegalArgumentException("调节条应在两条横边之间，行号从 1 开始");
+                }
+                for (int i = -3; i <= 3; i++) {
+                    if (!occupied.add(row.center() + i)) throw new IllegalArgumentException("调节条和已有按钮重叠");
+                }
+            }
+        }
+        slots = b.order == null ? layout.content(occupied) : b.order;
         if (b.total > 0 && slots.isEmpty()) throw new IllegalArgumentException("请为列表预留展示位置");
         for (int slot : slots) {
-            if (layout.border(slot) || fixed.containsKey(slot)) throw new IllegalArgumentException("列表槽位与边框或固定入口冲突");
+            if (layout.border(slot) || occupied.contains(slot)) throw new IllegalArgumentException("列表槽位与边框或固定入口冲突");
         }
         first = Page.of(b.total, Math.max(1, slots.size()), b.page);
-        if (kind != Kind.CONFIRM && fixed.containsKey(layout.guide())) {
-            throw new IllegalArgumentException("左下角用于说明书和上一页，请使用 guide(...) 设置说明");
+        if (first.multiple() && (fixed.containsKey(layout.previous()) || fixed.containsKey(layout.next()))) {
+            throw new IllegalArgumentException("多页菜单两角留给翻页，请将固定按钮或说明放在其他格");
         }
-        if (first.multiple() && fixed.containsKey(layout.next())) {
-            throw new IllegalArgumentException("多页菜单右下角用于下一页");
-        }
-        if (kind == Kind.CONFIRM) guide = null;
-        else if (intro != null) guide = intro.asBook();
-        else guide = GuideBook.standard(kind == Kind.MAIN, first.multiple());
     }
 
-    /** 保留 0.4 的调用签名，原来的顶中介绍移到第一页左下角并转为普通书。 */
+    /** 保留原调用签名，指定的介绍物品现在常驻顶中。 */
     public static Builder main(Component title, UiButton guide) {
         return main(title).guide(guide);
     }
@@ -81,15 +98,19 @@ public final class ChestMenu {
         return new Builder(Kind.CONFIRM, title, ChestLayout.DIALOG, back, home);
     }
 
+    public List<Adjustment> adjustments() { return adjustments; }
     public Kind kind() { return kind; }
     public Component title() { return title; }
     public ChestLayout layout() { return layout; }
     public Map<Integer, UiButton> fixed() { return fixed; }
     public List<Integer> slots() { return slots; }
     public Page first() { return first; }
-    /** 首屏专用，确认框不提供说明书。 */
+    /** 未设置说明时返回 null。 */
     public UiButton guide() { return guide; }
-    public boolean showsGuide(int page) { return guide != null && page == 1; }
+    /** 实际说明位置，未设置时为 -1。 */
+    public int guideSlot() { return guideSlot; }
+    public boolean showsGuide(int page) { return guide != null && page >= 1 && page <= first.pages(); }
+    public boolean hasList() { return renderer != null; }
     public UiButton entry(int index) { return renderer.apply(index); }
     public boolean allowed(Player player) { return access.test(player); }
 
@@ -100,9 +121,11 @@ public final class ChestMenu {
         private final Map<Integer, UiButton> fixed = new HashMap<>();
         private final UiButton bottom;
         private List<Integer> order;
+        private final List<Adjustment> adjustments = new ArrayList<>();
         private int total;
         private int page = 1;
         private UiButton guide;
+        private int guideSlot = ChestLayout.TOP_CENTER;
         private IntFunction<UiButton> renderer;
         private java.util.function.Predicate<Player> access = player -> true;
 
@@ -134,9 +157,12 @@ public final class ChestMenu {
             return this;
         }
 
-        /** 用 GuideBook.builder(...).build() 提供首页说明，无需自己占用分页格。 */
-        public Builder guide(UiButton book) {
+        /** 按本页内容填写说明。默认常驻顶中，可与已有功能物品合并。 */
+        public Builder guide(UiButton book) { return guide(ChestLayout.TOP_CENTER, book); }
+
+        public Builder guide(int slot, UiButton book) {
             if (kind == Kind.CONFIRM) throw new IllegalStateException("确认框不放说明书");
+            guideSlot = slot;
             guide = Objects.requireNonNull(book);
             return this;
         }
@@ -154,6 +180,12 @@ public final class ChestMenu {
         public Builder notification(UiButton bell) {
             if (kind != Kind.MAIN || bell.material() != Material.BELL) throw new IllegalArgumentException("主界面提醒请使用铃铛");
             return button(ChestLayout.BELL, bell);
+        }
+
+        /** 行号从 1 开始，占该行中间七格。仅在玩家调整草稿或切换倍率后回调。 */
+        public Builder amountRow(int row, AmountRow initial, java.util.function.BiConsumer<Player, AmountRow> changed) {
+            adjustments.add(new Adjustment(row, initial, changed));
+            return this;
         }
 
         public Builder slots(int... positions) {

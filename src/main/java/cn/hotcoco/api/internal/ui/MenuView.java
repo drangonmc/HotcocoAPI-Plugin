@@ -52,6 +52,7 @@ final class MenuView implements InventoryHolder {
         glass.setItemMeta(meta);
         for (int i = 0; i < layout.size(); i++) if (layout.border(i)) inventory.setItem(i, glass);
         menu.fixed().forEach(this::put);
+        for (var row : menu.adjustments()) drawAmount(row, row.initial());
         render(menu.first().number());
     }
 
@@ -71,6 +72,15 @@ final class MenuView implements InventoryHolder {
         buttons[slot] = button;
     }
 
+    private void drawAmount(ChestMenu.Adjustment row, AmountRow state) {
+        for (int offset = -3; offset <= 3; offset++) {
+            put(row.center() + offset, AmountButtons.button(state, offset, (player, next) -> {
+                row.changed().accept(player, next);
+                if (!retired) drawAmount(row, next);
+            }));
+        }
+    }
+
     private void render(int requested) {
         if (retired) return;
         var slots = menu.slots();
@@ -83,22 +93,22 @@ final class MenuView implements InventoryHolder {
             if (n < content.length || buttons[slot] != null) put(slot, n < content.length ? content[n] : null);
         }
         page = next;
-        // 物品和绑定必须同时替换，尤其是从第二页返回首页时。
-        if (menu.showsGuide(page.number())) put(menu.layout().guide(), menu.guide());
-        else if (page.hasPrevious()) put(menu.layout().previous(), navigation(false, this::render));
-        if (page.multiple()) put(menu.layout().next(), navigation(true, this::render));
+        // 翻页时清除失效的物品和回调。单页允许这两格用于实际的业务按钮。
+        if (menu.hasList()) {
+            int left = menu.layout().previous(), right = menu.layout().next();
+            if (!menu.fixed().containsKey(left)) put(left, page.hasPrevious() ? navigation(false, this::render) : null);
+            if (!menu.fixed().containsKey(right)) put(right, page.hasNext() ? navigation(true, this::render) : null);
+        }
     }
 
     private UiButton navigation(boolean forward, IntConsumer move) {
-        boolean active = forward ? page.hasNext() : page.hasPrevious();
         int target = page.number() + (forward ? 1 : -1);
         int edge = forward ? page.pages() : 1;
         var control = UiButton.of(forward ? Heads.RIGHT : Heads.LEFT, forward ? "▶" : "◀",
-                forward ? "下一页" : "上一页", active ? PAGE : MUTED)
+                forward ? "下一页" : "上一页", PAGE)
                 .badge("[" + page.number() + " / " + page.pages() + " 页]")
                 .field("展示范围", text((page.start() + 1) + " - " + page.end(), UiText.VALUE)
                         .append(text(" / 共 " + page.total() + " 条", UiText.LABEL)));
-        if (!active) return control.locked(forward ? "已是最后一页" : "已是第一页");
         return control.on(LEFT, "前往第 " + target + " 页", UiSound.PAGE, p -> move.accept(target))
                 .on(RIGHT, "前往第 " + target + " 页", UiSound.PAGE, p -> move.accept(target))
                 .on(SHIFT_LEFT, forward ? "直达最后一页" : "直达第一页", UiSound.PAGE, p -> move.accept(edge)).build();

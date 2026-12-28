@@ -1,5 +1,6 @@
 package cn.hotcoco.api.ui;
 
+import cn.hotcoco.api.internal.ui.LocalSkins;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -10,12 +11,15 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static cn.hotcoco.api.ui.UiText.*;
 
 /** 说明和操作来自同一份绑定。没有绑定的按键不会触发其他功能。 */
 public final class UiButton {
+    private static final List<UiClick> SPECIAL_KEYS = List.of(UiClick.SHIFT_LEFT, UiClick.SHIFT_RIGHT);
+
     public record Binding(String hint, UiSound sound, Consumer<Player> action) {
         public Binding {
             if (hint.isBlank()) throw new IllegalArgumentException("请填写操作说明");
@@ -25,28 +29,37 @@ public final class UiButton {
     }
 
     private final Material material;
+    private final UUID skinId;
     private final ItemStack template;
     private final Component name;
     private final List<Component> lore;
+    private final int descriptionLines;
     private final Map<UiClick, Binding> actions;
     private final boolean locked;
-    private final boolean guide;
 
     private UiButton(Builder builder) {
         material = builder.material;
+        skinId = builder.skinId;
         template = builder.template;
         name = normal(builder.name);
         actions = Map.copyOf(builder.actions);
         locked = builder.disabled;
-        guide = builder.guide;
         var lines = new ArrayList<>(builder.lines);
+        descriptionLines = lines.size();
         if ((!actions.isEmpty() || locked) && !lines.isEmpty()) lines.add(Component.empty());
-        for (UiClick key : UiClick.values()) {
-            Binding binding = actions.get(key);
+        Binding left = actions.get(UiClick.LEFT);
+        Binding right = actions.get(UiClick.RIGHT);
+        boolean shared = left != null && right != null && left.hint().equals(right.hint());
+        if (left != null) lines.add(right == null || shared ? click(left.hint()) : action(UiClick.LEFT, left.hint()));
+        if (right != null && !shared) {
+            lines.add(left == null ? normal(Component.text("右击" + right.hint(), UiTone.INFO.color)) : action(UiClick.RIGHT, right.hint()));
+        }
+        for (UiClick key : SPECIAL_KEYS) {
+            var binding = actions.get(key);
             if (binding != null) lines.add(action(key, binding.hint()));
-            else if (builder.muted.containsKey(key)) {
-                lines.add(Component.text("▍ " + key.label + " ▸ " + builder.muted.get(key), LABEL));
-            }
+        }
+        if (actions.isEmpty() && !locked && !builder.muted.isEmpty()) {
+            lines.add(UiText.locked(builder.muted.values().iterator().next()));
         }
         if (locked) lines.add(UiText.locked(builder.reason));
         lore = List.copyOf(lines);
@@ -65,34 +78,42 @@ public final class UiButton {
         return new Builder(original.getType(), original.clone(), UiText.title(symbol, title, tone));
     }
 
-    static Builder player(PlayerChoice player) {
+    public static Builder player(PlayerChoice player) {
         var dot = Component.text(player.online() ? "● " : "○ ",
                 player.online() ? UiTone.SUCCESS.color : LABEL);
         return new Builder(Material.PLAYER_HEAD, null, dot.append(Component.text(player.name(),
-                player.online() ? UiTone.PLAYER.color : NOTE).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD)));
+                player.online() ? UiTone.PLAYER.color : NOTE).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD)))
+                .skin(player.id());
     }
 
-    /** 旧入口仍响应原按键。只替换展示材质，锁定原因和提示不变。 */
-    private UiButton(UiButton original) {
-        material = Material.BOOK;
-        template = null;
-        guide = true;
-        locked = original.locked;
-        name = original.name.append(Component.text(" [功能说明]", LABEL)
-                .decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false));
-        actions = original.actions;
-        lore = original.lore;
+    /** 仅合并说明正文，原按钮的材质、名称、按键与声音保持一致。 */
+    public UiButton withGuide(UiButton explanation) {
+        Objects.requireNonNull(explanation);
+        if (this == explanation) return this;
+        var lines = new ArrayList<Component>();
+        lines.addAll(lore.subList(0, descriptionLines));
+        if (!lines.isEmpty()) lines.add(Component.empty());
+        lines.add(explanation.name);
+        lines.addAll(explanation.lore.subList(0, explanation.descriptionLines));
+        return new UiButton(this, lines);
     }
 
-    UiButton asBook() {
-        if (guide) return this;
-        if (locked || !actions.isEmpty()) return new UiButton(this);
-        var builder = new Builder(Material.BOOK, null, name).badge("[功能说明]");
-        builder.lines.addAll(lore);
-        return builder.asBook("在聊天栏查看完整说明", null);
+    private UiButton(UiButton source, List<Component> lines) {
+        material = source.material;
+        skinId = source.skinId;
+        template = source.template;
+        name = source.name;
+        actions = source.actions;
+        locked = source.locked;
+        descriptionLines = lines.size();
+        if (source.lore.size() > source.descriptionLines) {
+            if (source.descriptionLines == 0) lines.add(Component.empty());
+            lines.addAll(source.lore.subList(source.descriptionLines, source.lore.size()));
+        }
+        lore = List.copyOf(lines);
     }
 
-
+    public UUID skinId() { return skinId; }
     public Material material() { return material; }
     public Component name() { return name; }
     public List<Component> lore() { return lore; }
@@ -103,6 +124,9 @@ public final class UiButton {
     public ItemStack display() {
         ItemStack stack = template == null ? new ItemStack(material) : template.clone();
         var meta = stack.getItemMeta();
+        if (skinId != null && meta instanceof org.bukkit.inventory.meta.SkullMeta skull) {
+            LocalSkins.apply(skull, skinId);
+        }
         meta.displayName(name);
         meta.lore(lore);
         stack.setItemMeta(meta);
@@ -116,14 +140,21 @@ public final class UiButton {
         private final List<Component> lines = new ArrayList<>();
         private final EnumMap<UiClick, Binding> actions = new EnumMap<>(UiClick.class);
         private final EnumMap<UiClick, String> muted = new EnumMap<>(UiClick.class);
+        private UUID skinId;
         private boolean disabled;
-        private boolean guide;
         private String reason;
 
         private Builder(Material material, ItemStack template, Component name) {
             this.material = Objects.requireNonNull(material);
             this.template = template;
             this.name = name;
+        }
+
+        /** 以明确的 UUID 查找玩家皮肤，绝不根据物品名称推测身份。 */
+        public Builder skin(UUID id) {
+            if (material != Material.PLAYER_HEAD) throw new IllegalArgumentException("只有玩家头颅可以指定皮肤");
+            skinId = Objects.requireNonNull(id);
+            return this;
         }
 
         public Builder badge(String value) { return badge(value, LABEL); }
@@ -165,7 +196,6 @@ public final class UiButton {
         }
 
         UiButton asBook(String hint, String feature) {
-            guide = true;
             return left(hint, GuideBook.show(name, List.copyOf(lines), feature)).build();
         }
 

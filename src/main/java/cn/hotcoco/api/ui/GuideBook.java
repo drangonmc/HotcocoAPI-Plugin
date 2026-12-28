@@ -25,7 +25,7 @@ public final class GuideBook {
     private final List<Component> warnings = new ArrayList<>();
     private String command;
     private String feature;
-    private String hint = "在聊天栏查看完整说明";
+    private String hint = "查看完整说明（聊天栏）";
     private String rightHint;
     private Consumer<Player> right;
 
@@ -100,30 +100,6 @@ public final class GuideBook {
             audience.sendMessage(Component.text().append(title).appendNewline()
                     .append(Component.join(JoinConfiguration.newlines(), body)).build());
         };
-    }
-
-    /** 通用说明不捕获玩家或插件，按界面类型复用，不缓存个性化文案。 */
-    private static final class Defaults {
-        static final UiButton MAIN = createStandard(true, false);
-        static final UiButton MAIN_LIST = createStandard(true, true);
-        static final UiButton CHILD = createStandard(false, false);
-        static final UiButton CHILD_LIST = createStandard(false, true);
-    }
-
-    static UiButton standard(boolean main, boolean pages) {
-        if (main) return pages ? Defaults.MAIN_LIST : Defaults.MAIN;
-        return pages ? Defaults.CHILD_LIST : Defaults.CHILD;
-    }
-
-    private static UiButton createStandard(boolean main, boolean pages) {
-        var book = builder("界面说明", "操作技巧", "悬停查看各项用途，按下方提示操作");
-        if (pages) {
-            book.field("翻页", text("点击底部箭头头颅", UiTone.INFO.color))
-                    .field("快速翻页", text("Shift+左键", UiTone.INFO.color), "直达首页或末页");
-        }
-        if (main) book.field("返回", "海洋之心打开服务器主菜单").command("/cd");
-        else book.field("上一级", "左上角箭矢").field("插件主页", "底部下界之星");
-        return book.build();
     }
 
     private static String line(String text) {

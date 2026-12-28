@@ -27,6 +27,28 @@ class StyleTest {
         assertThrows(IllegalArgumentException.class, () -> UiText.title("", "驻地", UiTone.INFO));
     }
 
+    @Test void simpleClickHintsAreCompactButSpecialActionsKeepTheirGesture() {
+        var single = UiButton.of(org.bukkit.Material.BOOK, "✦", "刷新").left("刷新", p -> {}).build();
+        assertEquals("点击刷新", plain(single.lore().getLast()));
+        var existing = UiButton.of(org.bukkit.Material.BOOK, "✦", "进入").left("点击进入市场", p -> {}).build();
+        assertEquals("点击进入市场", plain(existing.lore().getLast()));
+        var same = UiButton.of(org.bukkit.Material.BOOK, "✦", "一页")
+                .left("前往第 2 页", p -> {}).right("前往第 2 页", p -> {}).build();
+        assertEquals(1, same.lore().size());
+        assertEquals("点击前往第 2 页", plain(same.lore().getFirst()));
+        assertNotNull(same.binding(UiClick.RIGHT));
+        var dual = UiButton.of(org.bukkit.Material.BOOK, "✦", "不同")
+                .left("选购", p -> {}).right("查看详情", p -> {}).build();
+        assertEquals(List.of("▍ 左键 ▸ 选购","▍ 右键 ▸ 查看详情"),
+                dual.lore().stream().map(StyleTest::plain).toList());
+        var danger = UiControls.danger(org.bukkit.Material.TNT, "解散", "不可撤销", "", p -> {});
+        assertTrue(plain(danger.lore().getLast()).contains("Shift+右键"));
+        assertNull(danger.binding(UiClick.LEFT));
+        var search = UiControls.search("查找", "", 9, p -> {}, p -> {});
+        assertEquals("点击输入搜索关键词", plain(search.lore().getLast()));
+        assertFalse(search.lore().stream().map(StyleTest::plain).anyMatch(t -> t.contains("右键")));
+    }
+
     private List<Integer> colors(Component line) {
         return line.children().stream().map(part -> part.color().value()).toList();
     }

@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -23,6 +24,10 @@ final class MenuDemo {
     private boolean filtered;
     private String keyword = "";
     private int radius = 20;
+    private AmountRow price = AmountRow.of("总价", "金币", new BigDecimal("250.00"),
+            new BigDecimal("0.01"), new BigDecimal("500.00"))
+            .steps(new BigDecimal("0.01"), BigDecimal.ONE, BigDecimal.TEN);
+    private AmountRow count = AmountRow.of("数量", "个", 1, 1, 64);
 
     MenuDemo(Plugin owner, HotcocoUi ui) {
         this.owner = owner;
@@ -66,7 +71,27 @@ final class MenuDemo {
         main.button(19, UiButton.of(Material.PAPER, "✦", "上架说明").left("查看上架示例", this::sell).build());
         main.button(20, UiButton.of(Material.OAK_SIGN, "⌂", "商铺街").left("查看商铺示例", this::shops).build());
         main.button(21, UiButton.of(Material.REPEATER, "⚙", "经营规则").left("查看管理示例", this::rules).build());
+        main.button(23, UiButton.of(Material.GOLD_INGOT, "¤", "价格与数量")
+                .left("调整价格和数量", this::amounts).build());
         ui.open(owner, viewer, main.build());
+    }
+
+    private void amounts(Player viewer) {
+        var title = ChestTitle.of("¤", "调节示例", Component.text("起始价 ")
+                .append(Component.text(price.formatted(), ChestTitle.GOLD)));
+        var tips = GuideBook.builder("调节说明", "草稿", "左红减，右绿加，中间切换倍率")
+                .field("金额精度", "0.01 金币").warning("仅调整草稿，不会扣款").build();
+        var overview = UiControls.member(new PlayerChoice(viewer.getUniqueId(), viewer.getName(), true),
+                "当前玩家", "").left("查看当前草稿", p ->
+                UiText.send(p, "草稿", INFO, price.formatted() + " · " + count.formatted())).build();
+        var menu = ChestMenu.child(title, this::main, this::main)
+                .guide(tips).button(4, overview)
+                .amountRow(3, price, (p, next) -> price = next)
+                .amountRow(4, count, (p, next) -> count = next)
+                .button(40, UiButton.of(Material.PAPER, "✓", "查看草稿")
+                        .left("查看当前金额和数量", p -> UiText.send(p, "草稿", SUCCESS,
+                                price.formatted() + " · " + count.formatted())).build());
+        ui.open(owner, viewer, menu.build());
     }
 
     private void market(Player viewer) {
@@ -82,10 +107,10 @@ final class MenuDemo {
         if (sort == 1) entries.sort(String::compareTo);
         if (!descending) java.util.Collections.reverse(entries);
         menu.button(2, UiControls.category(Material.GOLDEN_APPLE, "全部商品", "浏览当前分类", total, true, this::market, this::market));
-        menu.button(4, UiControls.search("搜索商品", keyword, entries.size(),
+        menu.button(47, UiControls.search("搜索商品", keyword, entries.size(),
                 p -> ui.search(owner, p, "搜索商品", keyword, (who, text) -> { keyword = text; market(who); }, this::market),
                 p -> { keyword = ""; market(p); }));
-        menu.button(47, UiControls.sort(List.of("上架时间", "商品名称"), sort, descending,
+        menu.button(4, UiControls.sort(List.of("上架时间", "商品名称"), sort, descending,
                 p -> { sort = 1 - sort; market(p); }, p -> { descending = !descending; market(p); },
                 p -> { sort = 0; descending = true; market(p); }));
         menu.button(51, UiControls.filter(filtered ? "在售" : "", entries.size(),

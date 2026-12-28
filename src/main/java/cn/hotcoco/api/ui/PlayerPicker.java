@@ -64,8 +64,8 @@ public final class PlayerPicker {
         }
 
         public Builder title(Component value) { title = Objects.requireNonNull(value); return this; }
-        /** 可按业务定制说明，未填写时由 API 提供搜索和选择说明。 */
-        public Builder guide(UiButton value) { guide = Objects.requireNonNull(value).asBook(); return this; }
+        /** 可按业务定制选人说明，留空时不生成说明。 */
+        public Builder guide(UiButton value) { guide = Objects.requireNonNull(value); return this; }
         public Builder hint(String value) {
             if (value.isBlank()) throw new IllegalArgumentException("请说明选择后的操作");
             hint = value;

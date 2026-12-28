@@ -110,7 +110,7 @@ public final class HotcocoPlugin extends JavaPlugin implements Listener {
         @Override public List<HelpTopic> help() {
             return List.of(
                     HelpTopic.command("menu", "打开管理面板").category("管理").when(Player.class::isInstance)
-                            .details("查看数据库状态、刷新检查或试用在线与离线选人。").build(),
+                            .details("查看数据库状态，试用玩家选择与金额、数量调节条。").build(),
                     HelpTopic.command("status", "查看数据库状态").category("管理")
                             .details("查看各库最近一次检查、排队数量、失败次数和内置服务状态。").build(),
                     HelpTopic.command("check", "检查数据库连接").category("管理")

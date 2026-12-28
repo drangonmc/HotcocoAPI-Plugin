@@ -11,5 +11,5 @@ commands:
     usage: /hotcoco help 或 /hotcoco <功能> help
 permissions:
   hotcocoapi.admin:
-    description: 打开管理面板、试用选人、查看数据库状态和发起连接检查
+    description: 打开管理面板、试用选人和调节条、查看数据库状态和发起连接检查
     default: op

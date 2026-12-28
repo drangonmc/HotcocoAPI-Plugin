@@ -35,6 +35,14 @@ public final class UiText {
         return text(label + "  ", LABEL).decoration(ITALIC, false).append(value);
     }
 
+    /** 单一普通操作省略键名，不重复添加“点击”。特殊按键仍要明确告知玩家。 */
+    public static Component click(String description) {
+        if (description.isBlank()) throw new IllegalArgumentException("请说明点击后会发生什么");
+        String hint = description.strip();
+        if (hint.startsWith("点击")) hint = hint.substring(2).stripLeading();
+        return text("点击", color(0xA7F3D0)).decoration(ITALIC, false).append(text(hint, BODY));
+    }
+
     public static Component action(UiClick click, String description) {
         if (description.isBlank()) throw new IllegalArgumentException("请说明点击后会发生什么");
         return Component.text().decoration(ITALIC, false)
