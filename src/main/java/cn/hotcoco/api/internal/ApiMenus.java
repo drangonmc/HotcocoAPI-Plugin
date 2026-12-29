@@ -3,14 +3,15 @@ package cn.hotcoco.api.internal;
 import cn.hotcoco.api.ui.*;
 import net.kyori.adventure.text.Component;
 
-import java.math.BigDecimal;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
-/** 管理员入口只查询状态和演示选人，不直接修改任何业务数据。 */
+import java.math.BigDecimal;
+
+/** 管理员入口只查询状态、演示选人和调节草稿，不直接修改任何业务数据。 */
 final class ApiMenus {
-    private static final Component TITLE = ChestTitle.of("✦", "HotcocoAPI", "管理面板");
+    private static final Component TITLE = UiBrand.API.title("✦", "HotcocoAPI", "管理面板");
     private static final Component PLAYERS = ChestTitle.of("●", "选择玩家", "在线优先", ChestTitle.TEAL);
     private final Plugin owner;
     private final DatabaseHub hub;
@@ -60,7 +61,7 @@ final class ApiMenus {
                 .description("按名字查找本服在线和离线玩家")
                 .description("只展示选择结果，不执行交易或发送邮件")
                 .left("打开玩家名单", this::players).build();
-        var amount = UiButton.of(Material.GOLD_INGOT, "¤", "调节条试用", UiTone.ACTIVE)
+        var amount = UiButton.of(Material.GOLD_INGOT, "¤", "调节条试用", UiTone.WEALTH)
                 .description("只调整示例金额和数量，不读取余额或扣款")
                 .left("试用加减按钮", this::amounts).build();
         ui.open(owner, viewer, ChestMenu.main(TITLE, refresh)
@@ -77,7 +78,7 @@ final class ApiMenus {
                 .field("中央按钮", "依次切换 1、10、100 倍")
                 .field("当前数值", "以每一行的中央物品为准")
                 .warning("不影响真实余额或物品，关闭后重置").build();
-        var menu = ChestMenu.child(ChestTitle.of("¤", "调节示范", status), this::main, this::main)
+        var menu = ChestMenu.child(UiBrand.API.title("¤", "调节示范", status), this::main, this::main)
                 .access(ApiMenus::allowed).guide(tips)
                 .amountRow(3, money, this::showDraft)
                 .amountRow(4, quantity, this::showDraft).build();
@@ -86,7 +87,7 @@ final class ApiMenus {
 
     private void showDraft(Player player, AmountRow row) {
         net.kyori.adventure.audience.Audience viewer = player;
-        viewer.sendActionBar(Component.text(row.label() + "  " + row.formatted() + "    ×" + row.factor(), UiTone.ACTIVE.color));
+        viewer.sendActionBar(Component.text(row.label() + "  " + row.formatted() + "    ×" + row.factor(), row.isMoney() ? UiValue.MONEY.color : UiValue.NORMAL.color));
     }
 
     private void players(Player viewer) {

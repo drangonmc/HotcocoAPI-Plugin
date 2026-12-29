@@ -108,7 +108,7 @@ final class MenuView implements InventoryHolder {
                 forward ? "下一页" : "上一页", PAGE)
                 .badge("[" + page.number() + " / " + page.pages() + " 页]")
                 .field("展示范围", text((page.start() + 1) + " - " + page.end(), UiText.VALUE)
-                        .append(text(" / 共 " + page.total() + " 条", UiText.LABEL)));
+                        .append(text(" / 共 ", UiText.LABEL)).append(UiValue.NORMAL.text(Integer.toString(page.total()), " 条")));
         return control.on(LEFT, "前往第 " + target + " 页", UiSound.PAGE, p -> move.accept(target))
                 .on(RIGHT, "前往第 " + target + " 页", UiSound.PAGE, p -> move.accept(target))
                 .on(SHIFT_LEFT, forward ? "直达最后一页" : "直达第一页", UiSound.PAGE, p -> move.accept(edge)).build();

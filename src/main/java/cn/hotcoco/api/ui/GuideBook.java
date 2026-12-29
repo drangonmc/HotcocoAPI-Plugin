@@ -3,7 +3,6 @@ package cn.hotcoco.api.ui;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -23,6 +22,7 @@ public final class GuideBook {
     private final String summary;
     private final List<Component> rows = new ArrayList<>();
     private final List<Component> warnings = new ArrayList<>();
+    private UiBrand brand;
     private String command;
     private String feature;
     private String hint = "查看完整说明（聊天栏）";
@@ -39,8 +39,19 @@ public final class GuideBook {
         return new GuideBook(title, tag, summary);
     }
 
+    /** 只为开头的符号上品牌色，说明标题保持象牙白。 */
+    public GuideBook brand(UiBrand value) {
+        brand = Objects.requireNonNull(value);
+        return this;
+    }
+
     public GuideBook field(String label, String value) {
-        return field(label, text(line(value), UiText.VALUE));
+        rows.add(UiText.field(line(label), line(value)));
+        return this;
+    }
+
+    public GuideBook field(String label, UiValue type, String value) {
+        return field(label, type.text(line(value)));
     }
 
     public GuideBook field(String label, Component value) {
@@ -83,7 +94,7 @@ public final class GuideBook {
     }
 
     public UiButton build() {
-        var builder = UiButton.of(Material.BOOK, "✦", title).badge("[" + tag + "]").description(summary);
+        var builder = UiButton.guide(title, brand).badge("[" + tag + "]").description(summary);
         if (!rows.isEmpty() || !warnings.isEmpty() || command != null) builder.line(Component.empty());
         rows.forEach(builder::line);
         warnings.forEach(builder::line);

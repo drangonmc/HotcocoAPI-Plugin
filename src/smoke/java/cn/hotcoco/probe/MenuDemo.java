@@ -8,6 +8,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -35,10 +36,10 @@ final class MenuDemo {
     }
 
     void main(Player viewer) {
-        var main = ChestMenu.main(ChestTitle.of("⌂", "可可商铺", "演示", ChestTitle.TEAL),
-                GuideBook.builder("商铺说明", "操作技巧", "浏览示例商品，查看商铺规则")
+        var main = ChestMenu.main(UiBrand.MARKET.title("⌂", "可可商铺", "演示"),
+                GuideBook.builder("商铺说明", "操作技巧", "浏览示例商品，查看商铺规则").brand(UiBrand.MARKET)
                         .field("商品列表", "点击箱子进入")
-                        .field("收件人", "通过望远镜查找玩家")
+                        .field("收件人", UiValue.NORMAL, "通过望远镜查找玩家")
                         .warning("示例不会实际扣款或发货")
                         .command("/hotcoco demo help")
                         .help("demo", "在聊天栏查看交互帮助").build());
@@ -46,9 +47,9 @@ final class MenuDemo {
         main.button(10, UiButton.of(Material.OAK_DOOR, "⌂", "公会驻地", TRAVEL)
                 .field("驻地系统等级", "0 / 6").description("选择并传送至已绑定的公会驻地")
                 .left("点击进入驻地列表", this::destinations).build());
-        main.button(11, UiButton.of(Material.WRITABLE_BOOK, "✉", "选择收件人")
+        main.button(11, UiButton.of(Material.WRITABLE_BOOK, "✉", "选择收件人", ACTION)
                 .left("从本服记录选择玩家", this::players).build());
-        main.button(12, UiButton.of(Material.CHEST, "◆", "浏览商品")
+        main.button(12, UiButton.of(Material.CHEST, "◆", "浏览商品", ARCHIVE)
                 .left("查看待售物品", this::market).build());
         main.button(13, UiControls.toggle(Material.NOTE_BLOCK, "提及提醒", "被提及时播放提醒", enabled,
                 "清脆叮咚", p -> { enabled = !enabled; main(p); }, UiSound.NOTICE::play));
@@ -66,21 +67,60 @@ final class MenuDemo {
                         (who, picked) -> UiText.send(who, "选择", SUCCESS, picked.name()))
                         .candidates(List.of(new PlayerChoice(p.getUniqueId(),p.getName()),
                                 new PlayerChoice(new java.util.UUID(0, 4), "OfflineShop"))).build())).build());
-        main.button(32, UiButton.of(Material.SHIELD, "◆", "公会列表")
+        main.button(32, UiButton.of(Material.SHIELD, "◆", "公会列表", SOCIAL)
                 .left("浏览公会", this::guilds).build());
         main.button(19, UiButton.of(Material.PAPER, "✦", "上架说明").left("查看上架示例", this::sell).build());
-        main.button(20, UiButton.of(Material.OAK_SIGN, "⌂", "商铺街").left("查看商铺示例", this::shops).build());
-        main.button(21, UiButton.of(Material.REPEATER, "⚙", "经营规则").left("查看管理示例", this::rules).build());
-        main.button(23, UiButton.of(Material.GOLD_INGOT, "¤", "价格与数量")
+        main.button(20, UiButton.of(Material.OAK_SIGN, "⌂", "商铺街", SOCIAL).left("查看商铺示例", this::shops).build());
+        main.button(21, UiButton.of(Material.REPEATER, "⚙", "经营规则", NAVIGATION).left("查看管理示例", this::rules).build());
+        main.button(23, UiButton.of(Material.GOLD_INGOT, "¤", "价格与数量", WEALTH)
                 .left("调整价格和数量", this::amounts).build());
+        main.button(25, UiButton.of(Material.PAINTING, "✦", "配色示例", ARCHIVE)
+                .left("查看七类按钮和数据颜色", this::palette).build());
         ui.open(owner, viewer, main.build());
     }
 
+    /** 本页只用示例数据。按钮的颜色说明职责，品牌色只点缀说明和消息。 */
+    private void palette(Player viewer) {
+        var brand = UiBrand.MARKET;
+        var tips = GuideBook.builder("市场指南", "演示", "悬停比较各类标题与数值")
+                .brand(brand).field("示例编号", "#1042").field("展示费用", UiValue.POSITIVE, "免费").build();
+        var preview = ChestMenu.child(brand.title("✦", "配色示例", "玩家市场"), this::main, this::main)
+                .guide(tips)
+                .button(10, UiButton.of(Material.SPYGLASS, "⌕", "搜索商品", NAVIGATION)
+                        .left("打开商品列表并使用望远镜搜索", this::market).build())
+                .button(11, UiButton.of(Material.CHEST, "↓", "领取箱", ACTION)
+                        .field("待领取", "8 件").field("背包空间", "充足")
+                        .left("查看领取提示", p -> UiText.send(p, brand, "市场", SUCCESS, "演示物品可领取")).build())
+                .button(12, UiButton.of(Material.GOLD_INGOT, "¤", "限时拍卖", WEALTH)
+                        .field("当前出价", UiValue.MONEY, "250.00 金币").field("税率", "5%")
+                        .field("卖家", UiValue.PLAYER, "DragonHua").field("编号", "#1042")
+                        .left("查看价格和数量", this::amounts).build())
+                .button(13, UiButton.of(Material.OAK_SIGN, "⌂", "我的商铺", SOCIAL)
+                        .field("合作邀请", "2 份").left("进入商铺街", this::shops).build())
+                .button(14, UiControls.member(new PlayerChoice(viewer.getUniqueId(), viewer.getName(), true), "店主", "")
+                        .left("查看玩家名单", this::players).build())
+                .button(15, UiButton.of(Material.BOOK, "◇", "交易记录", ARCHIVE)
+                        .field("成交时间", "12:30").field("手续费", "免费").field("编号", "#1042").build())
+                .button(16, UiControls.danger(Material.BARRIER, "关闭商铺", "操作不可撤销", "", p -> confirm(p, "关闭商铺", this::palette)))
+                .button(20, UiButton.of(Material.ENCHANTED_BOOK, "◆", "史诗藏品", QUALITY)
+                        .field("库存", "缺货").build())
+                .button(21, listing("拍卖中", Duration.ofMinutes(30)))
+                .button(22, listing("即将到期", Duration.ofMinutes(29)))
+                .build();
+        ui.open(owner, viewer, preview);
+    }
+
+    private UiButton listing(String label, Duration timeLeft) {
+        return UiControls.product(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, 8), label, 8,
+                "2,400 金币", "300/个", "DragonHua", timeLeft.toMinutes() + " 分钟", WEALTH, timeLeft)
+                .left("查看商品列表", this::market).build();
+    }
+
     private void amounts(Player viewer) {
-        var title = ChestTitle.of("¤", "调节示例", Component.text("起始价 ")
+        var title = UiBrand.ECONOMY.title("¤", "调节示例", Component.text("起始价 ")
                 .append(Component.text(price.formatted(), ChestTitle.GOLD)));
         var tips = GuideBook.builder("调节说明", "草稿", "左红减，右绿加，中间切换倍率")
-                .field("金额精度", "0.01 金币").warning("仅调整草稿，不会扣款").build();
+                .brand(UiBrand.ECONOMY).field("金额精度", UiValue.MONEY, "0.01 金币").warning("仅调整草稿，不会扣款").build();
         var overview = UiControls.member(new PlayerChoice(viewer.getUniqueId(), viewer.getName(), true),
                 "当前玩家", "").left("查看当前草稿", p ->
                 UiText.send(p, "草稿", INFO, price.formatted() + " · " + count.formatted())).build();
@@ -98,9 +138,9 @@ final class MenuDemo {
         int total = filtered ? 28 : 142;
         var entries = IntStream.rangeClosed(1, total).mapToObj(n -> "商品 " + n)
                 .filter(label -> label.contains(keyword)).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
-        var menu = ChestMenu.child(ChestTitle.of("✦", "玩家市场", entries.size() + " 件在售"), this::main, this::main)
+        var menu = ChestMenu.child(UiBrand.MARKET.title("✦", "玩家市场", entries.size() + " 件在售"), this::main, this::main)
                 .guide(GuideBook.builder("逛市场小贴士", "操作技巧", "左键查看购买确认，右键查看商品详情")
-                        .field("快速翻页", Component.text("Shift+左键", INFO.color), "直达首页或末页")
+                        .brand(UiBrand.MARKET).field("快速翻页", Component.text("Shift+左键", UiText.VALUE), "直达首页或末页")
                         .field("一键清空", "右键望远镜清搜索，右键漏斗清筛选")
                         .field("收货方式", Component.text("成交商品统一进领取箱，绝不掉地", SUCCESS.color))
                         .command("/hotcoco market").build());
@@ -126,9 +166,9 @@ final class MenuDemo {
     // 以下金额和规则只用于说明卡排版，不读取或修改真实市场数据。
     private void sell(Player viewer) {
         var book = GuideBook.builder("上架说明", "功能贴士", "将主手整叠或部分物品寄售到全服市场")
-                .field("当前税率", Component.text("5%", WARNING.color), "上架时锁定，成交扣除")
-                .field("在售上限", Component.text("20 份", UiText.VALUE), "一口价保留 7 天")
-                .field("快捷调数", Component.text("Shift+左/右键 ±10", INFO.color))
+                .field("当前税率", UiValue.MONEY.text("5%"), "上架时锁定，成交扣除")
+                .field("在售上限", UiValue.NORMAL.text("20 份"), "一口价保留 7 天")
+                .field("快捷调数", Component.text("Shift+左/右键 ±10", UiText.VALUE))
                 .warning("拍卖有人出价后不可改价或撤回")
                 .command("/hotcoco market sell").build();
         ui.open(owner, viewer, ChestMenu.child(ChestTitle.of("✦", "上架", "一口价"), this::main, this::main)
@@ -137,9 +177,10 @@ final class MenuDemo {
 
     private void shops(Player viewer) {
         var book = GuideBook.builder("商铺说明", "合伙规则", "多名玩家共用店铺货架与招牌，账务各自独立")
-                .field("合伙名额", Component.text("最多 5 人", UiText.VALUE), "待接受邀请也占席")
+                .field("合伙名额", Component.text("最多 ", UiText.VALUE).append(UiValue.NORMAL.text("5 人")), "待接受邀请也占席")
                 .field("收款归属", Component.text("谁上架谁收款", SUCCESS.color), "店主不抽成")
-                .field("修改费用", Component.text("改名 5 金币", WARNING.color), "简介或招牌免费")
+                .field("修改费用", Component.text("改名 ", UiText.VALUE).append(UiValue.MONEY.text("5 金币"))
+                        .append(Component.text("  ·  简介或招牌", UiText.LABEL)).append(UiValue.POSITIVE.text("免费")))
                 .warning("关店或离店后在售商品转为个人寄售")
                 .command("/hotcoco market shop").build();
         var close = UiControls.danger(Material.BARRIER, "关闭商铺", "此操作不可撤销", "", p ->
@@ -156,7 +197,7 @@ final class MenuDemo {
         var book = GuideBook.builder("规则修改说明", "管理员必读", "调整税率与交易限额，重启后仍然保留")
                 .field("生效范围", Component.text("仅作用于新上架与新开店操作", WARNING.color))
                 .field("安全备份", Component.text("自动备份 config.before-menu.yml", SUCCESS.color))
-                .field("异常核对", Component.text("/hotcoco market audit", INFO.color))
+                .field("异常核对", Component.text("/hotcoco market audit", DANGER.color))
                 .warning("禁止在运行中更改币种或小数位数")
                 .command("/hotcoco market help category 管理").build();
         ui.open(owner, viewer, ChestMenu.child(ChestTitle.of("⚙", "经营规则", "管理员"), this::main, this::main)
@@ -167,13 +208,13 @@ final class MenuDemo {
         int number = 1041 + Integer.parseInt(label.substring(3));
         var title = ChestTitle.of("◆", "商品详情", "#" + number + " · 限时拍卖", ChestTitle.ORANGE);
         ui.open(owner, viewer, ChestMenu.child(title, this::market, this::main)
-                .button(22, UiButton.of(Material.ENCHANTED_GOLDEN_APPLE, "◆", label, ITEM)
+                .button(22, UiButton.of(Material.ENCHANTED_GOLDEN_APPLE, "◆", label, QUALITY)
                         .description("附魔金苹果 ×8").build()).build());
     }
 
     private void guilds(Player viewer) {
-        var menu = ChestMenu.child(ChestTitle.of("◆", "公会列表", "共 28 个"), this::main, this::main)
-                .leadingAction(UiButton.of(Material.WRITABLE_BOOK,"✎","创建公会")
+        var menu = ChestMenu.child(UiBrand.GUILD.title("◆", "公会列表", "共 28 个"), this::main, this::main)
+                .leadingAction(UiButton.of(Material.WRITABLE_BOOK,"✎","创建公会",ACTION)
                         .left("查看创建要求并确认", p -> confirm(p,"创建公会",this::guilds)).build())
                 .items(28, i -> UiButton.of(Material.SHIELD,"◆","公会 " + (i+1))
                         .left("查看公会资料", p -> UiText.send(p,"公会",INFO,"公会 " + (i+1))).build());
@@ -196,7 +237,7 @@ final class MenuDemo {
 
     private void confirm(Player viewer, String action, java.util.function.Consumer<Player> previous) {
         var subject = UiButton.of(action.startsWith("购买") ? Material.ENCHANTED_GOLDEN_APPLE : Material.SHIELD,
-                        "◆", action, WARNING)
+                        "◆", action, action.startsWith("购买") ? WEALTH : action.startsWith("创建") ? ACTION : DANGER)
                 .field("本次费用", action.startsWith("购买") ? "2,400 金币" : "无")
                 .description("演示操作，不会扣款或更改数据").build();
         ui.confirm(owner, viewer, new Confirmation(ChestTitle.of("⚠", "确认操作", action, ChestTitle.RED),

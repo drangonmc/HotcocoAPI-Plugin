@@ -135,7 +135,7 @@ public final class ChestMenu {
             this.title = Objects.requireNonNull(title);
             this.layout = layout;
             if (kind == Kind.MAIN) {
-                bottom = UiButton.of(Material.HEART_OF_THE_SEA, "⌂", "返回主菜单")
+                bottom = UiButton.of(Material.HEART_OF_THE_SEA, "⌂", "返回主菜单", UiTone.NAVIGATION)
                         .description("返回服务器主菜单")
                         .on(UiClick.LEFT, "点击执行 /cd", UiSound.BACK, player -> {
                             if (!player.performCommand("cd")) {
@@ -143,9 +143,9 @@ public final class ChestMenu {
                             }
                         }).build();
             } else {
-                button(ChestLayout.BACK, UiButton.of(Material.ARROW, "←", "返回上一级")
+                button(ChestLayout.BACK, UiButton.of(Material.ARROW, "←", "返回上一级", UiTone.NAVIGATION)
                         .on(UiClick.LEFT, "回到上一层界面", UiSound.BACK, back).build());
-                bottom = UiButton.of(Material.NETHER_STAR, "✦", "返回主界面")
+                bottom = UiButton.of(Material.NETHER_STAR, "✦", "返回主界面", UiTone.NAVIGATION)
                         .on(UiClick.LEFT, "回到本插件主界面", UiSound.BACK, home).build();
             }
         }

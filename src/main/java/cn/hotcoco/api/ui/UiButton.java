@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 import static cn.hotcoco.api.ui.UiText.*;
+import static net.kyori.adventure.text.format.TextDecoration.BOLD;
 
 /** 说明和操作来自同一份绑定。没有绑定的按键不会触发其他功能。 */
 public final class UiButton {
@@ -52,7 +53,7 @@ public final class UiButton {
         boolean shared = left != null && right != null && left.hint().equals(right.hint());
         if (left != null) lines.add(right == null || shared ? click(left.hint()) : action(UiClick.LEFT, left.hint()));
         if (right != null && !shared) {
-            lines.add(left == null ? normal(Component.text("右击" + right.hint(), UiTone.INFO.color)) : action(UiClick.RIGHT, right.hint()));
+            lines.add(left == null ? normal(Component.text("右击" + right.hint(), BODY)) : action(UiClick.RIGHT, right.hint()));
         }
         for (UiClick key : SPECIAL_KEYS) {
             var binding = actions.get(key);
@@ -66,7 +67,7 @@ public final class UiButton {
     }
 
     public static Builder of(Material material, String symbol, String title) {
-        return of(material, symbol, title, UiTone.INFO);
+        return of(material, symbol, title, UiTone.defaultTitle(material, title));
     }
 
     public static Builder of(Material material, String symbol, String title, UiTone tone) {
@@ -78,11 +79,19 @@ public final class UiButton {
         return new Builder(original.getType(), original.clone(), UiText.title(symbol, title, tone));
     }
 
+    static Builder guide(String title, UiBrand brand) {
+        if (brand == null) return of(Material.BOOK, "✦", title, UiTone.ARCHIVE);
+        var name = Component.text("✦ ", brand.primary)
+                .append(Component.text(title, UiTone.ARCHIVE.color))
+                .decorate(BOLD);
+        return new Builder(Material.BOOK, null, name);
+    }
+
     public static Builder player(PlayerChoice player) {
         var dot = Component.text(player.online() ? "● " : "○ ",
                 player.online() ? UiTone.SUCCESS.color : LABEL);
         return new Builder(Material.PLAYER_HEAD, null, dot.append(Component.text(player.name(),
-                player.online() ? UiTone.PLAYER.color : NOTE).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD)))
+                UiTone.PLAYER.color).decorate(BOLD)))
                 .skin(player.id());
     }
 
@@ -161,13 +170,20 @@ public final class UiButton {
 
         public Builder badge(String value, net.kyori.adventure.text.format.TextColor color) {
             name = name.append(Component.text(" " + value, color)
-                    .decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false));
+                    .decoration(BOLD, false));
             return this;
         }
 
         public Builder line(Component line) { lines.add(normal(line)); return this; }
         public Builder description(String value) { return line(note(value)); }
-        public Builder field(String label, String value) { return line(UiText.field(label, value)); }
+        public Builder field(String label, String value) {
+            // 兼容旧税率卡的“当前 5%”。普通进度的百分数仍是白色。
+            if (UiTone.WEALTH.color.equals(name.color()) && label.equals("当前") && value.endsWith("%")) {
+                return field(label, UiValue.MONEY, value);
+            }
+            return line(UiText.field(label, value));
+        }
+        public Builder field(String label, UiValue type, String value) { return field(label, type.text(value)); }
         public Builder field(String label, Component value) { return line(UiText.field(label, value)); }
         public Builder left(String hint, Consumer<Player> action) { return on(UiClick.LEFT, hint, UiSound.CLICK, action); }
         public Builder right(String hint, Consumer<Player> action) { return on(UiClick.RIGHT, hint, UiSound.CLICK, action); }

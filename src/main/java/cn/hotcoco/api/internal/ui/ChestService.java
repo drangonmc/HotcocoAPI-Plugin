@@ -237,7 +237,7 @@ public final class ChestService implements HotcocoUi, Listener {
             builder.items(filtered.size(), index -> {
                 var choice = filtered.get(index);
                 return UiControls.member(choice, "", "")
-                        .description("UUID  " + choice.id())
+                        .field("UUID", choice.id().toString())
                         .left(picker.hint(), player -> select(player, picker, choice)).build();
             });
         }

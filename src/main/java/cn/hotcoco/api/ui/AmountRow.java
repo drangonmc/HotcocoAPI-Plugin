@@ -19,9 +19,10 @@ public final class AmountRow {
     private final List<BigDecimal> steps;
     private final List<Integer> factors;
     private final int index;
+    private final boolean money;
 
     private AmountRow(String label, String unit, BigDecimal value, BigDecimal min, BigDecimal max,
-                      List<BigDecimal> steps, List<Integer> factors, int index) {
+                      List<BigDecimal> steps, List<Integer> factors, int index, boolean money) {
         this.label = label;
         this.unit = unit;
         this.value = value;
@@ -30,6 +31,7 @@ public final class AmountRow {
         this.steps = steps;
         this.factors = factors;
         this.index = index;
+        this.money = money;
     }
 
     public static AmountRow of(String label, String unit, long value, long min, long max) {
@@ -40,14 +42,23 @@ public final class AmountRow {
         if (label.isBlank() || value.compareTo(min) < 0 || value.compareTo(max) > 0) {
             throw new IllegalArgumentException("请提供名称和范围内的初始值");
         }
-        return new AmountRow(label, Objects.requireNonNull(unit), value, min, max, DEFAULT_STEPS, DEFAULT_FACTORS, 0);
+        boolean currency = switch (Objects.requireNonNull(unit)) {
+            case "金币", "银币", "铜币", "点券", "元" -> true;
+            default -> false;
+        };
+        return new AmountRow(label, unit, value, min, max, DEFAULT_STEPS, DEFAULT_FACTORS, 0, currency);
+    }
+
+    /** 自定义货币可显式指定金额配色，保持范围、精度与当前倍率不变。 */
+    public AmountRow asMoney() {
+        return money ? this : new AmountRow(label, unit, value, min, max, steps, factors, index, true);
     }
 
     public AmountRow steps(BigDecimal small, BigDecimal medium, BigDecimal large) {
         if (small.signum() <= 0 || small.compareTo(medium) >= 0 || medium.compareTo(large) >= 0) {
             throw new IllegalArgumentException("三档步长须为递增的正数");
         }
-        return new AmountRow(label, unit, value, min, max, List.of(small, medium, large), factors, index);
+        return new AmountRow(label, unit, value, min, max, List.of(small, medium, large), factors, index, money);
     }
 
     public AmountRow multipliers(int... values) {
@@ -56,9 +67,10 @@ public final class AmountRow {
                 || options.stream().distinct().count() != options.size()) {
             throw new IllegalArgumentException("倍率应为不重复的正整数");
         }
-        return new AmountRow(label, unit, value, min, max, steps, options, 0);
+        return new AmountRow(label, unit, value, min, max, steps, options, 0, money);
     }
 
+    public boolean isMoney() { return money; }
     public BigDecimal value() { return value; }
     public BigDecimal minimum() { return min; }
     public BigDecimal maximum() { return max; }
@@ -72,12 +84,12 @@ public final class AmountRow {
         if (offset < -3 || offset > 3) throw new IllegalArgumentException("按键必须位于中心左右三格内");
         if (offset == 0) {
             if (factors.size() == 1) return this;
-            return new AmountRow(label, unit, value, min, max, steps, factors, (index + 1) % factors.size());
+            return new AmountRow(label, unit, value, min, max, steps, factors, (index + 1) % factors.size(), money);
         }
         BigDecimal delta = steps.get(Math.abs(offset) - 1).multiply(BigDecimal.valueOf(factor()));
         BigDecimal target = (offset < 0 ? value.subtract(delta) : value.add(delta)).max(min).min(max);
         if (value.compareTo(target) == 0) return this;
         if (target.scale() < value.scale()) target = target.setScale(value.scale());
-        return new AmountRow(label, unit, target, min, max, steps, factors, index);
+        return new AmountRow(label, unit, target, min, max, steps, factors, index, money);
     }
 }

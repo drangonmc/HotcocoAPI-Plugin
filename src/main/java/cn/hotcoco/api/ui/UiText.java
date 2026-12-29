@@ -1,6 +1,5 @@
 package cn.hotcoco.api.ui;
 
-import cn.hotcoco.api.text.Gradient;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -12,15 +11,21 @@ import static net.kyori.adventure.text.format.TextDecoration.*;
 /** 统一展示格式。字符串按原文显示，玩家输入中的标签不会改动颜色或生成点击事件。 */
 public final class UiText {
     public static final TextColor BODY = color(0xCBD5E1);
-    public static final TextColor NOTE = color(0x94A3B8);
-    public static final TextColor LABEL = color(0x64748B);
-    public static final TextColor VALUE = color(0xF8FAFC);
+    public static final TextColor NOTE = color(0xA1A1AA);
+    public static final TextColor LABEL = color(0x71717A);
+    public static final TextColor VALUE = color(0xF4F4F5);
 
     private UiText() {}
 
     public static Component title(String symbol, String label, UiTone tone) {
         if (symbol.isBlank() || label.isBlank()) throw new IllegalArgumentException("功能名称需要图标和文字");
-        return text(symbol.strip() + " " + label, tone.color).decorate(BOLD).decoration(ITALIC, false);
+        symbol = symbol.strip();
+        String prefix = symbol + " ";
+        if (UiValue.identifier(symbol)) {
+            return text(prefix, LABEL).decorate(BOLD).decoration(ITALIC, false)
+                    .append(text(label, tone.titleColor()));
+        }
+        return text(prefix + label, tone.titleColor()).decorate(BOLD).decoration(ITALIC, false);
     }
 
     public static Component note(String value) {
@@ -28,7 +33,7 @@ public final class UiText {
     }
 
     public static Component field(String label, String value) {
-        return field(label, text(value, VALUE));
+        return field(label, UiValue.forField(label, value).text(value));
     }
 
     public static Component field(String label, Component value) {
@@ -61,13 +66,26 @@ public final class UiText {
     }
 
     public static Component message(String feature, UiTone tone, Component content) {
-        return Component.text().append(Gradient.BRAND.text("[" + feature + "]"))
+        return message(UiBrand.API, feature, tone, content);
+    }
+
+    public static Component message(UiBrand brand, String feature, UiTone tone, String content) {
+        return message(brand, feature, tone, text(content, BODY));
+    }
+
+    public static Component message(UiBrand brand, String feature, UiTone tone, Component content) {
+        return Component.text().append(brand.prefix(feature))
                 .append(text(" " + tone.symbol + " ", tone.color)).append(content).build();
     }
 
     public static void send(net.kyori.adventure.audience.Audience viewer, String feature,
                             UiTone tone, String content) {
         viewer.sendMessage(message(feature, tone, content));
+    }
+
+    public static void send(net.kyori.adventure.audience.Audience viewer, UiBrand brand, String feature,
+                            UiTone tone, String content) {
+        viewer.sendMessage(message(brand, feature, tone, content));
     }
 
     public static Component normal(Component line) {

@@ -27,7 +27,7 @@ public record Confirmation(Component title, UiButton subject, Consumer<Player> b
 
     public ChestMenu menu() {
         return ChestMenu.confirmation(title, back, home)
-                .button(ChestLayout.CONFIRM, UiButton.of(Material.LIME_DYE, "✓", "确认执行", UiTone.SUCCESS)
+                .button(ChestLayout.CONFIRM, UiButton.of(Material.LIME_DYE, "✓", "确认执行", UiTone.ACTION)
                         .on(UiClick.LEFT, "确认中间所示操作", UiSound.CONFIRM, confirm).build())
                 .button(ChestLayout.SUBJECT, subject)
                 .button(ChestLayout.CANCEL, UiButton.of(Material.RED_DYE, "✕", "取消操作", UiTone.DANGER)
